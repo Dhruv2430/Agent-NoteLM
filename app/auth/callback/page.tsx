@@ -92,7 +92,7 @@ export default function AuthCallbackPage() {
   }, [router]);
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-[#07090f] px-4 text-zinc-100 antialiased">
+    <div className="dark relative flex min-h-screen items-center justify-center bg-[#07090f] px-4 text-zinc-100 antialiased">
       <div className="w-full max-w-md rounded-2xl border border-white/10 bg-zinc-950/90 p-8 text-center shadow-2xl shadow-black/60">
         <div className="mx-auto mb-5 flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-500 text-zinc-950 shadow-lg shadow-sky-500/20">
           <BookOpen className="size-5 stroke-[2.3]" />

@@ -11,7 +11,7 @@ interface AuthShellProps {
 
 export function AuthShell({ title, subtitle, children, footer }: AuthShellProps) {
   return (
-    <div className="relative min-h-screen bg-[#07090f] text-zinc-100 antialiased selection:bg-sky-500/30 selection:text-sky-100">
+    <div className="dark relative min-h-screen bg-[#07090f] text-zinc-100 antialiased selection:bg-sky-500/30 selection:text-sky-100">
       {/* Ambient background gradients */}
       <div
         aria-hidden="true"

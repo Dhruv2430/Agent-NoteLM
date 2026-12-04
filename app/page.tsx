@@ -1,228 +1,149 @@
 import React from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BookOpen,
-  Bot,
-  CheckCircle2,
-  FileText,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, BookOpen, Check, FileText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { InkfolioLogo } from "@/components/notebook-shelf/inkfolio-logo";
+import { NotebookShelf } from "@/components/notebook-shelf/notebook-shelf";
 import { getCurrentUser } from "@/lib/auth/session";
 
-  export default async function HomePage() {
-    const user = await getCurrentUser();
+export default async function HomePage() {
+  const user = await getCurrentUser();
 
-    const initials = user?.name
-      ? user.name
-        .split(/\s+/)
-        .map((part) => part[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase()
-      : "U";
-
+  if (user) {
     return (
-        <div className="relative min-h-screen overflow-x-hidden bg-[#07090f] text-zinc-100">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 overflow-hidden"
-          >
-            <div className="absolute -top-44 left-1/4 h-[480px] w-[480px] rounded-full bg-sky-500/12 blur-[130px]" />
-            <div className="absolute right-1/4 -bottom-44 h-[480px] w-[480px] rounded-full bg-indigo-500/12 blur-[130px]" />
-          </div>
+      <NotebookShelf
+        user={{
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          image: user.image,
+        }}
+      />
+    );
+  }
 
-          {/* Top Navigation */}
-          <header className="sticky top-0 z-40 border-b border-white/10 bg-[#07090f]/80 backdrop-blur-xl">
-            <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-              <Link
-                href="/"
-                className="flex items-center gap-2.5 text-zinc-100 transition-opacity hover:opacity-90"
-              >
-                <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-500 text-zinc-950 shadow-md shadow-sky-500/20">
-                  <BookOpen className="size-4 stroke-[2.4]" />
-                </span>
-                <span className="text-base font-semibold tracking-tight">
-                  Agent-NoteLM
-                </span>
-              </Link>
+  return (
+    <div className="min-h-screen bg-[#F7F4EC] text-[#252923]">
+          <header className="sticky top-0 z-40 border-b border-[#E5E1D7] bg-[#FFFEFA]">
+            <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 md:px-6 xl:px-10">
+              <InkfolioLogo href="/" />
 
-              {user ? (
-                <div className="flex items-center gap-3">
-                  <div className="hidden items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-3 pl-1.5 sm:flex">
-                    <Avatar size="sm">
-                      {user.image && <AvatarImage src={user.image} alt={user.name} />}
-                      <AvatarFallback className="bg-sky-500/20 text-[11px] font-semibold text-sky-300">
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-xs font-medium text-zinc-200">
-                      {user.name}
-                    </span>
-                  </div>
-                  <SignOutButton />
-                </div>
-              ) : (
-                <div className="flex items-center gap-2.5">
-                  <Button
-                    variant="ghost"
-                    render={<Link href="/sign-in" />}
-                    className="h-9 rounded-xl px-3.5 text-sm text-zinc-300 hover:bg-white/[0.06] hover:text-white"
-                  >
-                    Sign in
-                  </Button>
-                  <Button
-                    render={<Link href="/sign-up" />}
-                    className="h-9 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 px-4 text-sm font-semibold text-zinc-950 shadow-md shadow-sky-500/20 hover:from-sky-300 hover:to-blue-400"
-                  >
-                    Get started
-                  </Button>
-                </div>
-              )}
+              <div className="flex items-center gap-2.5">
+                <Button
+                  variant="ghost"
+                  render={<Link href="/sign-in" />}
+                  className="h-10 rounded-lg px-4 text-sm font-medium text-[#252923] hover:bg-[#F7F4EC] hover:text-[#172F29]"
+                >
+                  Sign in
+                </Button>
+                <Button
+                  render={<Link href="/sign-up" />}
+                  className="h-10 rounded-lg bg-[#23483D] px-4 text-sm font-semibold text-[#FFFEFA] hover:bg-[#172F29]"
+                >
+                  Get started
+                </Button>
+              </div>
             </div>
           </header>
 
-          <main className="relative mx-auto max-w-6xl px-6 py-14">
-            {user ? (
-              <div className="space-y-8">
-                {/* Authenticated Workspace Banner */}
-                <section className="rounded-2xl border border-white/10 bg-zinc-950/80 p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-9">
-                  <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-                    <div className="flex items-start gap-4">
-                      <Avatar size="lg" className="ring-2 ring-sky-400/30">
-                        {user.image && (
-                          <AvatarImage src={user.image} alt={user.name} />
-                        )}
-                        <AvatarFallback className="bg-sky-500/20 font-semibold text-sky-300">
-                          {initials}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h1 className="text-2xl font-semibold tracking-tight text-white">
-                            Welcome, {user.name}
-                          </h1>
-                          <Badge className="border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
-                            <CheckCircle2 className="mr-1 size-3" />
-                            Active session
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-zinc-400">{user.email}</p>
-                        <p className="text-xs text-zinc-500">
-                          Synced in PostgreSQL · User ID{" "}
-                          <code className="rounded bg-white/5 px-1.5 py-0.5 text-zinc-300">
-                            {user.id}
-                          </code>
+            <main className="mx-auto max-w-[1440px] px-4 py-14 md:px-6 md:py-20 xl:px-10">
+              <div className="grid items-center gap-12 lg:grid-cols-12">
+                {/* Editorial Intro */}
+                <div className="space-y-6 lg:col-span-6">
+                    <div className="inline-flex items-center gap-2 rounded-[4px] border border-[#E5E1D7] bg-[#FFFEFA] px-2.5 py-1 text-xs font-medium text-[#62675F]">
+                      <span className="size-1.5 rounded-full bg-[#D98252]" />
+                      <span>AI-agentic notebook workspace</span>
+                    </div>
+
+                      <h1 className="font-serif text-[44px] leading-[1.06] font-normal tracking-[-0.025em] text-[#172F29] sm:text-[56px]">
+                        Think freely on the page. Let your research partner organize the
+                        rest.
+                      </h1>
+
+                        <p className="max-w-lg text-base leading-[1.6] text-[#62675F]">
+                          Inkfolio pairs a calm, paper-first notebook canvas with a
+                          contextual AI research partner&mdash;so your ideas stay at the
+                          center while sources, drafts, and summaries stay grounded.
                         </p>
+
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          <Button
+                            render={<Link href="/sign-up" />}
+                            className="h-11 gap-2 rounded-lg bg-[#23483D] px-5 text-sm font-semibold text-[#FFFEFA] hover:bg-[#172F29]"
+                          >
+                            <span>Create free account</span>
+                            <ArrowRight className="size-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            render={<Link href="/sign-in" />}
+                            className="h-11 rounded-lg border-[#E5E1D7] bg-[#FFFEFA] px-5 text-sm font-medium text-[#252923] hover:bg-[#EFECE3]"
+                          >
+                            Sign in to shelf
+                          </Button>
+                        </div>
                       </div>
-                    </div>
 
-                    <Button
-                      type="button"
-                      disabled
-                      className="h-10 gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 px-4 text-sm font-semibold text-zinc-950 opacity-80"
-                    >
-                      <Plus className="size-4" />
-                      <span>New Notebook (Coming Next)</span>
-                    </Button>
-                  </div>
-                </section>
+                      {/* Tactile Notebook Surface Preview (flat paper card, no nested rounded borders) */}
+                      <div className="lg:col-span-6">
+                            <div className="overflow-hidden rounded-xl border border-[#E5E1D7] bg-[#FFFEFA] shadow-[0_10px_28px_-12px_rgba(23,47,41,0.12)]">
+                              <div className="flex items-center justify-between border-b border-[#E5E1D7] bg-[#F7F4EC] px-5 py-3">
+                                <div className="flex items-center gap-2 text-xs font-medium text-[#252923]">
+                                  <BookOpen className="size-4 text-[#23483D]" />
+                                  <span>Field Notes &mdash; Literature Review</span>
+                                </div>
+                                  <span className="rounded-[4px] bg-[#DCE8E1] px-2 py-0.5 text-[11px] font-medium text-[#172F29]">
+                                    Paper View
+                                  </span>
+                              </div>
 
-                {/* Starter Workspace Grid */}
-                <section className="grid gap-5 md:grid-cols-3">
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-                    <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
-                      <BookOpen className="size-5" />
-                    </div>
-                    <h2 className="text-base font-semibold text-white">
-                      Notebooks
-                    </h2>
-                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
-                      Organize projects, research topics, and meeting collections
-                      into dedicated AI notebooks.
-                    </p>
-                  </div>
+                                    <div className="grid divide-y divide-[#E5E1D7] sm:grid-cols-12 sm:divide-x sm:divide-y-0">
+                                      <div className="space-y-4 p-6 sm:col-span-7">
+                                        <p className="font-serif text-[26px] leading-tight text-[#172F29]">
+                                          Synthesis &amp; Open Questions
+                                        </p>
+                                          <p className="text-sm leading-[1.6] text-[#62675F]">
+                                            Compare experimental setups across saved papers while
+                                            keeping direct page citations attached to each claim.
+                                          </p>
+                                            <div className="rounded-[4px] bg-[#E8C96A]/35 p-3.5">
+                                              <p className="text-[11px] font-semibold text-[#252923]">
+                                                Margin note
+                                              </p>
+                                                <p className="mt-1 font-[family-name:var(--font-handwriting)] text-[21px] leading-snug text-[#252923]">
+                                                  Verify sample size assumptions in Section 3 before final
+                                                  draft.
+                                                </p>
+                                            </div>
+                                          </div>
 
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-                    <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
-                      <FileText className="size-5" />
-                    </div>
-                    <h2 className="text-base font-semibold text-white">
-                      Smart Notes
-                    </h2>
-                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
-                      Write markdown notes linked directly to uploaded sources and
-                      agent-generated insights.
-                    </p>
-                  </div>
+                                                <div className="flex flex-col justify-between bg-[#F7F4EC]/55 p-5 sm:col-span-5">
+                                                  <div className="space-y-3">
+                                                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#23483D]">
+                                                      <Sparkles className="size-4 text-[#D98252]" />
+                                                      <span>Agent Partner</span>
+                                                    </div>
+                                                        <div className="space-y-2 text-xs text-[#62675F]">
+                                                          <div className="flex items-center gap-2">
+                                                            <FileText className="size-3.5 text-[#23483D]" />
+                                                            <span>Source-cited summary</span>
+                                                          </div>
+                                                            <div className="flex items-center gap-2">
+                                                              <Check className="size-3.5 text-[#477A5C]" />
+                                                              <span>Preview before insert</span>
+                                                            </div>
+                                                          </div>
+                                                        </div>
 
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-                    <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-                      <Bot className="size-5" />
-                    </div>
-                    <h2 className="text-base font-semibold text-white">
-                      AI Research Agents
-                    </h2>
-                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
-                      Ask grounded questions, generate study briefs, and synthesize
-                      across multiple notes.
-                    </p>
-                  </div>
-                </section>
-              </div>
-            ) : (
-              <div className="mx-auto max-w-3xl py-10 text-center">
-                <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1 text-xs font-medium text-zinc-300">
-                  <Sparkles className="size-3.5 text-sky-400" />
-                  AI Agentic Notebook Platform
-                </div>
-
-                <h1 className="text-4xl leading-tight font-semibold tracking-tight text-white sm:text-5xl">
-                  Your thinking workspace,{" "}
-                  <span className="bg-gradient-to-r from-sky-300 via-blue-400 to-indigo-300 bg-clip-text text-transparent">
-                    amplified by AI agents
-                  </span>
-                  .
-                </h1>
-
-                <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-zinc-400">
-                  Create structured notebooks, capture ideas effortlessly, and let
-                  autonomous AI agents synthesize insights from your notes.
-                </p>
-
-                <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
-                  <Button
-                    render={<Link href="/sign-up" />}
-                    className="h-11 gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 px-6 text-sm font-semibold text-zinc-950 shadow-lg shadow-sky-500/20 hover:from-sky-300 hover:to-blue-400"
-                  >
-                    <span>Create free account</span>
-                    <ArrowRight className="size-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    render={<Link href="/sign-in" />}
-                    className="h-11 rounded-xl border-white/15 bg-white/[0.04] px-6 text-sm font-medium text-zinc-100 hover:bg-white/[0.08] hover:text-white"
-                  >
-                    Sign in
-                  </Button>
-                </div>
-
-                <div className="mt-12 inline-flex items-center gap-2 text-xs text-zinc-500">
-                  <ShieldCheck className="size-4 text-emerald-400/80" />
-                  <span>
-                    Email/password &amp; Google OAuth powered by CloudHike
-                    Authentication
-                  </span>
-                </div>
-              </div>
-            )}
-          </main>
-        </div>
-        );
+                                                          <div className="mt-6 border-t border-[#E5E1D7] pt-3 font-mono text-[11px] text-[#62675F]">
+                                                            Human-first · Grounded
+                                                          </div>
+                                                        </div>
+                                                      </div>
+                                                    </div>
+                                                  </div>
+                                                </div>
+                                              </main>
+                                            </div>
+                                            );
 }
