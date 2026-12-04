@@ -1,461 +1,228 @@
-import React from 'react';
-import Link from 'next/link';
+import React from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  BookOpen,
+  Bot,
+  CheckCircle2,
+  FileText,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SignOutButton } from "@/components/auth/sign-out-button";
+import { getCurrentUser } from "@/lib/auth/session";
 
-export default function Home() {
-  return (
-    <div>
-      <h1>Hello World</h1>
-    </div>
-  );
+  export default async function HomePage() {
+    const user = await getCurrentUser();
+
+    const initials = user?.name
+      ? user.name
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+      : "U";
+
+    return (
+        <div className="relative min-h-screen overflow-x-hidden bg-[#07090f] text-zinc-100">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 overflow-hidden"
+          >
+            <div className="absolute -top-44 left-1/4 h-[480px] w-[480px] rounded-full bg-sky-500/12 blur-[130px]" />
+            <div className="absolute right-1/4 -bottom-44 h-[480px] w-[480px] rounded-full bg-indigo-500/12 blur-[130px]" />
+          </div>
+
+          {/* Top Navigation */}
+          <header className="sticky top-0 z-40 border-b border-white/10 bg-[#07090f]/80 backdrop-blur-xl">
+            <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+              <Link
+                href="/"
+                className="flex items-center gap-2.5 text-zinc-100 transition-opacity hover:opacity-90"
+              >
+                <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-500 text-zinc-950 shadow-md shadow-sky-500/20">
+                  <BookOpen className="size-4 stroke-[2.4]" />
+                </span>
+                <span className="text-base font-semibold tracking-tight">
+                  Agent-NoteLM
+                </span>
+              </Link>
+
+              {user ? (
+                <div className="flex items-center gap-3">
+                  <div className="hidden items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-3 pl-1.5 sm:flex">
+                    <Avatar size="sm">
+                      {user.image && <AvatarImage src={user.image} alt={user.name} />}
+                      <AvatarFallback className="bg-sky-500/20 text-[11px] font-semibold text-sky-300">
+                        {initials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs font-medium text-zinc-200">
+                      {user.name}
+                    </span>
+                  </div>
+                  <SignOutButton />
+                </div>
+              ) : (
+                <div className="flex items-center gap-2.5">
+                  <Button
+                    variant="ghost"
+                    render={<Link href="/sign-in" />}
+                    className="h-9 rounded-xl px-3.5 text-sm text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+                  >
+                    Sign in
+                  </Button>
+                  <Button
+                    render={<Link href="/sign-up" />}
+                    className="h-9 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 px-4 text-sm font-semibold text-zinc-950 shadow-md shadow-sky-500/20 hover:from-sky-300 hover:to-blue-400"
+                  >
+                    Get started
+                  </Button>
+                </div>
+              )}
+            </div>
+          </header>
+
+          <main className="relative mx-auto max-w-6xl px-6 py-14">
+            {user ? (
+              <div className="space-y-8">
+                {/* Authenticated Workspace Banner */}
+                <section className="rounded-2xl border border-white/10 bg-zinc-950/80 p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-9">
+                  <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+                    <div className="flex items-start gap-4">
+                      <Avatar size="lg" className="ring-2 ring-sky-400/30">
+                        {user.image && (
+                          <AvatarImage src={user.image} alt={user.name} />
+                        )}
+                        <AvatarFallback className="bg-sky-500/20 font-semibold text-sky-300">
+                          {initials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h1 className="text-2xl font-semibold tracking-tight text-white">
+                            Welcome, {user.name}
+                          </h1>
+                          <Badge className="border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+                            <CheckCircle2 className="mr-1 size-3" />
+                            Active session
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-zinc-400">{user.email}</p>
+                        <p className="text-xs text-zinc-500">
+                          Synced in PostgreSQL · User ID{" "}
+                          <code className="rounded bg-white/5 px-1.5 py-0.5 text-zinc-300">
+                            {user.id}
+                          </code>
+                        </p>
+                      </div>
+                    </div>
+
+                    <Button
+                      type="button"
+                      disabled
+                      className="h-10 gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 px-4 text-sm font-semibold text-zinc-950 opacity-80"
+                    >
+                      <Plus className="size-4" />
+                      <span>New Notebook (Coming Next)</span>
+                    </Button>
+                  </div>
+                </section>
+
+                {/* Starter Workspace Grid */}
+                <section className="grid gap-5 md:grid-cols-3">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+                    <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
+                      <BookOpen className="size-5" />
+                    </div>
+                    <h2 className="text-base font-semibold text-white">
+                      Notebooks
+                    </h2>
+                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
+                      Organize projects, research topics, and meeting collections
+                      into dedicated AI notebooks.
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+                    <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
+                      <FileText className="size-5" />
+                    </div>
+                    <h2 className="text-base font-semibold text-white">
+                      Smart Notes
+                    </h2>
+                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
+                      Write markdown notes linked directly to uploaded sources and
+                      agent-generated insights.
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+                    <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                      <Bot className="size-5" />
+                    </div>
+                    <h2 className="text-base font-semibold text-white">
+                      AI Research Agents
+                    </h2>
+                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
+                      Ask grounded questions, generate study briefs, and synthesize
+                      across multiple notes.
+                    </p>
+                  </div>
+                </section>
+              </div>
+            ) : (
+              <div className="mx-auto max-w-3xl py-10 text-center">
+                <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1 text-xs font-medium text-zinc-300">
+                  <Sparkles className="size-3.5 text-sky-400" />
+                  AI Agentic Notebook Platform
+                </div>
+
+                <h1 className="text-4xl leading-tight font-semibold tracking-tight text-white sm:text-5xl">
+                  Your thinking workspace,{" "}
+                  <span className="bg-gradient-to-r from-sky-300 via-blue-400 to-indigo-300 bg-clip-text text-transparent">
+                    amplified by AI agents
+                  </span>
+                  .
+                </h1>
+
+                <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-zinc-400">
+                  Create structured notebooks, capture ideas effortlessly, and let
+                  autonomous AI agents synthesize insights from your notes.
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+                  <Button
+                    render={<Link href="/sign-up" />}
+                    className="h-11 gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 px-6 text-sm font-semibold text-zinc-950 shadow-lg shadow-sky-500/20 hover:from-sky-300 hover:to-blue-400"
+                  >
+                    <span>Create free account</span>
+                    <ArrowRight className="size-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    render={<Link href="/sign-in" />}
+                    className="h-11 rounded-xl border-white/15 bg-white/[0.04] px-6 text-sm font-medium text-zinc-100 hover:bg-white/[0.08] hover:text-white"
+                  >
+                    Sign in
+                  </Button>
+                </div>
+
+                <div className="mt-12 inline-flex items-center gap-2 text-xs text-zinc-500">
+                  <ShieldCheck className="size-4 text-emerald-400/80" />
+                  <span>
+                    Email/password &amp; Google OAuth powered by CloudHike
+                    Authentication
+                  </span>
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
+        );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  wrapper: {
-    minHeight: '100vh',
-    backgroundColor: '#09090b',
-    color: '#fafafa',
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    position: 'relative',
-    overflowX: 'hidden',
-  },
-  glowTopLeft: {
-    position: 'absolute',
-    top: '-150px',
-    left: '-150px',
-    width: '500px',
-    height: '500px',
-    background: 'radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, transparent 70%)',
-    pointerEvents: 'none',
-  },
-  glowTopRight: {
-    position: 'absolute',
-    top: '-150px',
-    right: '-150px',
-    width: '500px',
-    height: '500px',
-    background: 'radial-gradient(circle, rgba(168, 85, 247, 0.15) 0%, transparent 70%)',
-    pointerEvents: 'none',
-  },
-  navbar: {
-    position: 'sticky',
-    top: 0,
-    zIndex: 50,
-    backdropFilter: 'blur(12px)',
-    backgroundColor: 'rgba(9, 9, 11, 0.8)',
-    borderBottom: '1px solid rgba(39, 39, 42, 0.8)',
-  },
-  navContainer: {
-    maxWidth: '1200px',
-    margin: '0 auto',
-    padding: '1rem 1.5rem',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  brand: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.6rem',
-    textDecoration: 'none',
-    color: '#fafafa',
-  },
-  brandIcon: {
-    width: '32px',
-    height: '32px',
-    borderRadius: '8px',
-    background: 'linear-gradient(135deg, #38bdf8, #818cf8)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '1rem',
-    fontWeight: 700,
-  },
-  brandText: {
-    fontSize: '1.2rem',
-    fontWeight: 800,
-    letterSpacing: '-0.02em',
-  },
-  brandVersion: {
-    fontSize: '0.7rem',
-    fontWeight: 600,
-    padding: '0.15rem 0.45rem',
-    borderRadius: '9999px',
-    backgroundColor: '#27272a',
-    color: '#38bdf8',
-    border: '1px solid #3f3f46',
-  },
-  navLinks: {
-    display: 'flex',
-    gap: '1.75rem',
-    alignItems: 'center',
-  },
-  navLink: {
-    color: '#a1a1aa',
-    textDecoration: 'none',
-    fontSize: '0.9rem',
-    fontWeight: 500,
-    transition: 'color 0.2s',
-  },
-  navAuth: {
-    display: 'flex',
-    gap: '0.75rem',
-    alignItems: 'center',
-  },
-  signInBtn: {
-    color: '#fafafa',
-    textDecoration: 'none',
-    fontSize: '0.875rem',
-    fontWeight: 500,
-    padding: '0.5rem 1rem',
-    borderRadius: '8px',
-    transition: 'background-color 0.2s',
-  },
-  getStartedNavBtn: {
-    backgroundColor: '#38bdf8',
-    color: '#09090b',
-    textDecoration: 'none',
-    fontSize: '0.875rem',
-    fontWeight: 600,
-    padding: '0.5rem 1rem',
-    borderRadius: '8px',
-    transition: 'opacity 0.2s',
-  },
-  heroSection: {
-    maxWidth: '1000px',
-    margin: '0 auto',
-    padding: '5rem 1.5rem 4rem 1.5rem',
-    textAlign: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-  },
-  heroBadge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    padding: '0.4rem 1rem',
-    borderRadius: '9999px',
-    backgroundColor: 'rgba(39, 39, 42, 0.6)',
-    border: '1px solid #3f3f46',
-    fontSize: '0.825rem',
-    fontWeight: 500,
-    color: '#e4e4e7',
-    marginBottom: '2rem',
-  },
-  badgePulse: {
-    width: '8px',
-    height: '8px',
-    borderRadius: '50%',
-    backgroundColor: '#38bdf8',
-    boxShadow: '0 0 8px #38bdf8',
-  },
-  heroTitle: {
-    fontSize: 'clamp(2.5rem, 5vw, 4.25rem)',
-    fontWeight: 800,
-    lineHeight: 1.15,
-    letterSpacing: '-0.035em',
-    margin: '0 0 1.5rem 0',
-  },
-  gradientText: {
-    background: 'linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-  },
-  heroSubtitle: {
-    fontSize: 'clamp(1rem, 2vw, 1.25rem)',
-    color: '#a1a1aa',
-    lineHeight: 1.6,
-    maxWidth: '720px',
-    margin: '0 0 2.5rem 0',
-  },
-  ctaGroup: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '1rem',
-    justifyContent: 'center',
-    marginBottom: '3.5rem',
-  },
-  primaryCta: {
-    padding: '0.85rem 2rem',
-    borderRadius: '10px',
-    background: 'linear-gradient(135deg, #38bdf8, #60a5fa)',
-    color: '#09090b',
-    fontWeight: 700,
-    fontSize: '1rem',
-    textDecoration: 'none',
-    boxShadow: '0 10px 25px -5px rgba(56, 189, 248, 0.4)',
-    transition: 'transform 0.2s, box-shadow 0.2s',
-  },
-  secondaryCta: {
-    padding: '0.85rem 2rem',
-    borderRadius: '10px',
-    backgroundColor: 'rgba(24, 24, 27, 0.8)',
-    border: '1px solid #3f3f46',
-    color: '#fafafa',
-    fontWeight: 600,
-    fontSize: '1rem',
-    textDecoration: 'none',
-    transition: 'background-color 0.2s, border-color 0.2s',
-  },
-  terminalBox: {
-    width: '100%',
-    maxWidth: '480px',
-    backgroundColor: '#18181b',
-    border: '1px solid #27272a',
-    borderRadius: '12px',
-    overflow: 'hidden',
-    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
-    marginBottom: '4rem',
-  },
-  terminalHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    padding: '0.6rem 1rem',
-    backgroundColor: '#121214',
-    borderBottom: '1px solid #27272a',
-  },
-  dotRed: { width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#ef4444' },
-  dotYellow: { width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#eab308' },
-  dotGreen: { width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#22c55e' },
-  terminalTitle: { marginLeft: 'auto', fontSize: '0.75rem', color: '#71717a' },
-  terminalContent: {
-    padding: '1rem 1.25rem',
-    fontFamily: 'monospace',
-    fontSize: '0.925rem',
-    display: 'flex',
-    gap: '0.75rem',
-    alignItems: 'center',
-    textAlign: 'left',
-  },
-  terminalPrompt: { color: '#38bdf8', fontWeight: 700 },
-  terminalCommand: { color: '#e4e4e7' },
-  stackBanner: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '1rem',
-    width: '100%',
-  },
-  stackLabel: {
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    letterSpacing: '0.1em',
-    color: '#71717a',
-  },
-  stackPills: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '0.6rem',
-    justifyContent: 'center',
-  },
-  stackPill: {
-    fontSize: '0.8rem',
-    fontWeight: 500,
-    color: '#a1a1aa',
-    backgroundColor: 'rgba(24, 24, 27, 0.7)',
-    border: '1px solid #27272a',
-    padding: '0.4rem 0.85rem',
-    borderRadius: '9999px',
-  },
-  featuresSection: {
-    maxWidth: '1200px',
-    margin: '0 auto',
-    padding: '5rem 1.5rem',
-  },
-  sectionHeader: {
-    textAlign: 'center',
-    maxWidth: '700px',
-    margin: '0 auto 3.5rem auto',
-  },
-  sectionBadge: {
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    letterSpacing: '0.1em',
-    color: '#38bdf8',
-    marginBottom: '0.5rem',
-    display: 'block',
-  },
-  sectionTitle: {
-    fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)',
-    fontWeight: 800,
-    letterSpacing: '-0.025em',
-    margin: '0 0 1rem 0',
-  },
-  sectionSubtitle: {
-    fontSize: '1rem',
-    color: '#a1a1aa',
-    lineHeight: 1.6,
-    margin: 0,
-  },
-  featuresGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-    gap: '1.5rem',
-  },
-  featureCard: {
-    backgroundColor: '#18181b',
-    border: '1px solid #27272a',
-    borderRadius: '16px',
-    padding: '2rem',
-    display: 'flex',
-    flexDirection: 'column',
-    position: 'relative',
-    transition: 'border-color 0.2s, transform 0.2s',
-  },
-  featureIconBox: {
-    width: '48px',
-    height: '48px',
-    borderRadius: '12px',
-    backgroundColor: '#27272a',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '1.5rem',
-    marginBottom: '1.25rem',
-  },
-  featureTitle: {
-    fontSize: '1.25rem',
-    fontWeight: 700,
-    margin: '0 0 0.75rem 0',
-    color: '#fafafa',
-  },
-  featureDescription: {
-    fontSize: '0.9rem',
-    color: '#a1a1aa',
-    lineHeight: 1.6,
-    margin: '0 0 1.5rem 0',
-  },
-  featureTag: {
-    marginTop: 'auto',
-    fontSize: '0.75rem',
-    fontWeight: 600,
-    color: '#38bdf8',
-    backgroundColor: 'rgba(56, 189, 248, 0.08)',
-    border: '1px solid rgba(56, 189, 248, 0.2)',
-    padding: '0.25rem 0.6rem',
-    borderRadius: '6px',
-    alignSelf: 'flex-start',
-  },
-  stepsSection: {
-    maxWidth: '1200px',
-    margin: '0 auto',
-    padding: '2rem 1.5rem 5rem 1.5rem',
-  },
-  stepsCard: {
-    backgroundColor: '#121215',
-    border: '1px solid #27272a',
-    borderRadius: '20px',
-    padding: '3rem 2rem',
-    textAlign: 'center',
-  },
-  stepsTitle: {
-    fontSize: '1.75rem',
-    fontWeight: 800,
-    marginBottom: '2.5rem',
-  },
-  stepsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-    gap: '2rem',
-    textAlign: 'left',
-  },
-  stepItem: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.5rem',
-  },
-  stepNumber: {
-    width: '36px',
-    height: '36px',
-    borderRadius: '50%',
-    backgroundColor: '#38bdf8',
-    color: '#09090b',
-    fontWeight: 800,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '1.1rem',
-    marginBottom: '0.5rem',
-  },
-  stepHeading: {
-    fontSize: '1.15rem',
-    fontWeight: 700,
-    margin: 0,
-    color: '#fafafa',
-  },
-  stepText: {
-    fontSize: '0.875rem',
-    color: '#a1a1aa',
-    lineHeight: 1.5,
-    margin: 0,
-  },
-  ctaBannerSection: {
-    maxWidth: '1000px',
-    margin: '0 auto',
-    padding: '0 1.5rem 5rem 1.5rem',
-  },
-  ctaBanner: {
-    background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.15) 0%, rgba(168, 85, 247, 0.15) 100%)',
-    border: '1px solid rgba(56, 189, 248, 0.3)',
-    borderRadius: '20px',
-    padding: '3.5rem 2rem',
-    textAlign: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '1rem',
-  },
-  ctaBannerTitle: {
-    fontSize: 'clamp(1.75rem, 3vw, 2.25rem)',
-    fontWeight: 800,
-    margin: 0,
-  },
-  ctaBannerText: {
-    fontSize: '1rem',
-    color: '#a1a1aa',
-    maxWidth: '550px',
-    margin: 0,
-  },
-  ctaBannerButtons: {
-    marginTop: '1rem',
-  },
-  ctaBannerBtn: {
-    backgroundColor: '#38bdf8',
-    color: '#09090b',
-    fontWeight: 700,
-    fontSize: '1rem',
-    padding: '0.85rem 2rem',
-    borderRadius: '10px',
-    textDecoration: 'none',
-    boxShadow: '0 10px 20px -5px rgba(56, 189, 248, 0.4)',
-  },
-  footer: {
-    borderTop: '1px solid #27272a',
-    backgroundColor: '#09090b',
-    padding: '2.5rem 1.5rem',
-  },
-  footerContainer: {
-    maxWidth: '1200px',
-    margin: '0 auto',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '1rem',
-    textAlign: 'center',
-  },
-  footerBrand: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-  },
-  footerCopyright: {
-    fontSize: '0.875rem',
-    color: '#71717a',
-    margin: 0,
-  },
-  authorLink: {
-    color: '#a1a1aa',
-    textDecoration: 'underline',
-  },
-};

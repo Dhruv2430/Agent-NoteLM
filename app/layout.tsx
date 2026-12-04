@@ -2,8 +2,9 @@ import "./globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Next.js Premium Startup Boilerplate",
-  description: "Created using the ultimate interactive Next.js stack generator CLI.",
+  title: "Agent-NoteLM — AI Agentic Notebook",
+  description:
+    "Create notebooks, take structured notes, and collaborate with autonomous AI research agents.",
 };
 
 export default function RootLayout({
@@ -12,8 +13,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body style={{ margin: 0, padding: 0 }}>
+    <html lang="en" className="dark">
+      <body className="min-h-screen bg-[#07090f] text-zinc-100 antialiased">
         {children}
       </body>
     </html>
