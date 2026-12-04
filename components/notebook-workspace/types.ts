@@ -6,7 +6,7 @@ import {
   type PageTemplateId,
 } from "@/lib/notebooks/catalog";
 
-export type WorkspacePageTemplate = PageTemplateId;
+export * from "@/lib/notebooks/workspace-types";
 
 export {
   findPageTemplate,
@@ -15,30 +15,9 @@ export {
   TEMPLATE_CATEGORIES,
 };
 
-export type WorkspacePrimaryTool =
-  | "cursor"
-  | "ai-cursor"
-  | "text"
-  | "sticky-note"
-  | "image-upload"
-  | "file-upload";
-
-export type WorkspaceDrawingTool =
-  | "pen"
-  | "highlighter"
-  | "eraser"
-  | "shapes"
-  | "lasso";
-
 export type SwatchColorId = "black" | "blue" | "red";
 
 export type PagePaperFormat = "a4" | "letter";
-
-export interface WorkspacePage {
-  id: string;
-  template: WorkspacePageTemplate;
-  hasSampleContent?: boolean;
-}
 
 export const SWATCH_COLORS: {
   id: SwatchColorId;
@@ -74,6 +53,6 @@ export const ZOOM_STEP = 0.1;
 
 export function resolveInitialWorkspaceTemplate(
   defaultTemplate: string | null | undefined
-): WorkspacePageTemplate {
+): PageTemplateId {
   return resolvePageTemplateId(defaultTemplate);
 }

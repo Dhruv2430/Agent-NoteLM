@@ -64,17 +64,17 @@ export function PageSidebar({
   const canDelete = pages.length > 1;
 
   const sidebarList = (
-    <div className="flex h-full w-[240px] flex-col bg-[#FFFFFF]">
+    <div className="flex h-full w-[240px] flex-col bg-[#FFFFFF] dark:bg-zinc-950">
       {/* Sidebar Header */}
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-4">
-        <span className="text-[13px] font-semibold text-[#111827]">
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-4 dark:border-zinc-800">
+        <span className="text-[13px] font-semibold text-[#111827] dark:text-zinc-100">
           Pages ({pages.length})
         </span>
         <button
           type="button"
           onClick={onCloseMobile}
           aria-label="Close pages sidebar"
-          className="inline-flex size-7 items-center justify-center rounded-md text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] md:hidden"
+          className="inline-flex size-7 items-center justify-center rounded-md text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] md:hidden dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
         >
           <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.8} />
         </button>
@@ -280,8 +280,8 @@ export function PageSidebar({
       <aside
         aria-label="Pages sidebar"
         className={cn(
-          "hidden h-full shrink-0 overflow-hidden bg-[#FFFFFF] transition-[width] duration-200 ease-out md:block",
-          open ? "w-[240px] border-r border-[#E5E7EB]" : "w-0 border-r-0"
+          "hidden h-full shrink-0 overflow-hidden bg-[#FFFFFF] transition-[width] duration-200 ease-out md:block dark:bg-zinc-950",
+          open ? "w-[240px] border-r border-[#E5E7EB] dark:border-zinc-800" : "w-0 border-r-0"
         )}
       >
         {sidebarList}
@@ -298,7 +298,7 @@ export function PageSidebar({
       <aside
         aria-label="Pages drawer"
         className={cn(
-          "fixed top-[56px] bottom-0 left-0 z-40 border-r border-[#E5E7EB] bg-[#FFFFFF] shadow-xl transition-transform duration-200 ease-out md:hidden",
+          "fixed top-[56px] bottom-0 left-0 z-40 border-r border-[#E5E7EB] bg-[#FFFFFF] shadow-xl transition-transform duration-200 ease-out md:hidden dark:border-zinc-800 dark:bg-zinc-950",
           open ? "translate-x-0" : "pointer-events-none -translate-x-full"
         )}
       >

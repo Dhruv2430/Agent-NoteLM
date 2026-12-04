@@ -2,10 +2,8 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import {
-  getUserNotebookById,
-  type SerializedNotebook,
-} from "@/lib/notebooks/queries";
+import { getUserNotebookById, type SerializedNotebook } from "@/lib/notebooks/queries";
+import { loadNotebookWorkspace } from "@/lib/notebooks/workspace-queries";
 import { NotebookWorkspace } from "@/components/notebook-workspace/notebook-workspace";
 
 const DEMO_NOTEBOOK: SerializedNotebook = {
@@ -67,5 +65,15 @@ export default async function NotebookWorkspacePage({
     notFound();
   }
 
-  return <NotebookWorkspace notebook={notebook} />;
+  const workspace = await loadNotebookWorkspace({
+    notebookId: notebook.id,
+    userId: user.id,
+  });
+
+  return (
+    <NotebookWorkspace
+      notebook={notebook}
+      initialPages={workspace?.pages}
+    />
+  );
 }

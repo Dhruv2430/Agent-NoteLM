@@ -4,9 +4,11 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import crypto from "crypto";
 
 export const MAX_COVER_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_WORKSPACE_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
 
 export const ALLOWED_COVER_MIME_TO_EXT: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -15,6 +17,13 @@ export const ALLOWED_COVER_MIME_TO_EXT: Record<string, string> = {
   "image/avif": "avif",
   "image/gif": "gif",
 };
+
+export const ALLOWED_WORKSPACE_IMAGE_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
 
 const globalForS3 = globalThis as unknown as {
   cloudhikeS3Client: S3Client | undefined;
@@ -136,4 +145,100 @@ export async function deleteNotebookCoverFromStorage(
       Key: key,
     })
   );
+}
+
+export function buildWorkspaceAssetUrl(
+  key: string,
+  options?: { download?: boolean; filename?: string }
+): string {
+  const params = new URLSearchParams({ key });
+  if (options?.download) {
+    params.set("download", "1");
+  }
+  if (options?.filename) {
+    params.set("filename", options.filename);
+  }
+  return `/api/storage/uploads?${params.toString()}`;
+}
+
+function sanitizeFileName(name: string): string {
+  const cleaned = name
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+  return cleaned || "file";
+}
+
+export function buildWorkspaceUploadKey(params: {
+  userId: string;
+  notebookId: string;
+  fileName: string;
+}): string {
+  const safeName = sanitizeFileName(params.fileName);
+  const safeNotebookId = sanitizeFileName(params.notebookId);
+  return `uploads/${params.userId}/${safeNotebookId}/${crypto.randomUUID()}-${safeName}`;
+}
+
+export async function createPresignedWorkspaceUpload(params: {
+  userId: string;
+  notebookId: string;
+  fileName: string;
+  contentType: string;
+}): Promise<{
+  key: string;
+  uploadUrl: string;
+  fileUrl: string;
+}> {
+  const { bucket } = getS3Config();
+  const s3 = getS3Client();
+  const key = buildWorkspaceUploadKey({
+    userId: params.userId,
+    notebookId: params.notebookId,
+    fileName: params.fileName,
+  });
+
+  const command = new PutObjectCommand({
+    Bucket: bucket,
+    Key: key,
+    ContentType: params.contentType || "application/octet-stream",
+    CacheControl: "private, max-age=31536000, immutable",
+  });
+
+  const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
+  return {
+    key,
+    uploadUrl,
+    fileUrl: buildWorkspaceAssetUrl(key),
+  };
+}
+
+export async function uploadWorkspaceAssetToStorage(params: {
+  key: string;
+  bytes: Uint8Array;
+  contentType: string;
+}): Promise<{ key: string; fileUrl: string }> {
+  const { bucket } = getS3Config();
+  const s3 = getS3Client();
+
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: params.key,
+      Body: params.bytes,
+      ContentType: params.contentType || "application/octet-stream",
+      CacheControl: "private, max-age=31536000, immutable",
+    })
+  );
+
+  return {
+    key: params.key,
+    fileUrl: buildWorkspaceAssetUrl(params.key),
+  };
+}
+
+export async function getWorkspaceAssetFromStorage(key: string): Promise<{
+  bytes: Uint8Array;
+  contentType: string;
+} | null> {
+  return getNotebookCoverFromStorage(key);
 }
