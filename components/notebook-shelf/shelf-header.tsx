@@ -123,7 +123,7 @@ export function ShelfHeader({
               className="h-10 gap-1.5 rounded-lg bg-[#23483D] px-3.5 text-sm font-semibold text-[#FFFEFA] transition-colors duration-[140ms] hover:bg-[#172F29] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23483D]"
             >
               <Plus className="size-4 stroke-[2]" />
-              <span>Create Notebook</span>
+              <span>Add New Notebook</span>
             </Button>
 
             <AccountDropdown
@@ -177,7 +177,7 @@ export function ShelfHeader({
             className="h-10 gap-2 rounded-lg bg-[#23483D] px-4 text-sm font-semibold text-[#FFFEFA] transition-colors duration-[140ms] hover:bg-[#172F29] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23483D]"
           >
             <Plus className="size-4 stroke-[2]" />
-            <span>Create Notebook</span>
+            <span>Add New Notebook</span>
           </Button>
 
           <AccountDropdown

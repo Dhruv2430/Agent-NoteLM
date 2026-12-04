@@ -1,753 +1,547 @@
-# Inkfolio — Detailed Product Design System
-**Version:** 2.0  
-**Status:** Visual source of truth  
+# Inkfolio — Product Design System
+**Version:** 3.0
+**Status:** Visual source of truth
 **Product:** Inkfolio — AI-agentic notebook and creative workspace
-
-> This document defines how Inkfolio must look and behave visually. It is intentionally specific so that a designer or AI coding agent does not invent arbitrary fonts, colors, spacing, layouts, or component styles.
-
+**Reference direction:** https://ai-gentic-notebook-yt.vercel.app/ (composition, content structure, and interaction patterns only)
+ 
+> This document defines how Inkfolio must look and behave. It is intentionally specific so a designer or AI coding agent does not invent fonts, colors, spacing, layouts, or component styles.
+>
+> **v3.0 change:** Sections 1–16 keep the v2.0 foundations. New sections 17–24 add the landing-page and in-product patterns observed in the reference site, translated into the Inkfolio paper-and-forest identity. Section 25 lists where the reference conflicts with Inkfolio rules and how each conflict is resolved.
+ 
 ---
-
+ 
+# 0. How the reference was used
+ 
+## 0.1 What was taken from the reference
+- Page structure: sticky nav → announcement pill → hero → live product preview → feature grid → how it works → templates → pricing → FAQ → final CTA → footer.
+- Hero idea: a **real-looking notebook page beside an agent panel**, not an abstract illustration.
+- Feature storytelling: each feature is shown as a small working UI fragment (a chat prompt, a browser URL bar with steps, a schedule list, a voice-note card, export chips, a tool list).
+- Notebook page content style: handwritten title, flow diagram, key-points list, recap sticky with equation.
+- Agent behavior: a visible step checklist, then a one-line completion message stating the output is editable.
+- Template browser: category filter tabs with counts, uniform cards with name + one-line description.
+- Pricing: three plans, middle/yearly plan marked "Best value", short feature lists.
+- Copy tone: plain, concrete, confident. Short headline, one supporting paragraph, reassurance line under the CTA.
+ 
+## 0.2 What was NOT taken
+- The reference brand name, logo, and exact copy. Inkfolio uses its own name and wording.
+- Emoji as icons (conflicts with Inkfolio rules; see Section 25).
+- Any pricing numbers, limits, or product claims. Those must come from real Inkfolio data.
+ 
+## 0.3 Limitation
+The reference page was analyzed from its rendered content and structure. Its exact CSS values (hex colors, font files, pixel sizes) were not available, so **all colors, fonts, sizes, and spacing in this document are Inkfolio decisions**, not measurements of the reference.
+ 
+---
+ 
 # 1. Product identity
-
+ 
 ## 1.1 Product idea
-
-Inkfolio is a digital notebook where people write, sketch, research, organize, and build knowledge. The experience combines:
-
+Inkfolio is a digital notebook where people write, sketch, research, organize, and build knowledge. It combines:
 - The warmth and freedom of a physical notebook.
 - The flexibility of a digital whiteboard.
 - The structure of a modern productivity workspace.
-- An AI agent that can research, write, draw, summarize, and organize content directly on a page.
-
-The user’s notebook is always the main character. AI is a capable assistant inside the workspace, not the visual identity of the entire product.
-
+- An AI agent that can research, write, draw, summarize, schedule, and organize content directly on a page.
+ 
+The user's notebook is the main character. AI is a capable assistant inside the workspace, not the visual identity of the whole product.
+ 
 ## 1.2 Visual concept
-
 **Creative direction: Editorial paper meets a modern research studio.**
-
-The interface should feel:
-- Warm, tactile, calm, focused, and quietly intelligent.
-- More like a beautifully organized notebook desk than a corporate dashboard.
-- Contemporary and precise without looking sterile.
-- Expressive inside notebook pages, restrained everywhere else.
-
-The reference product at `https://ai-gentic-notebook-yt.vercel.app/` is a direction reference for the notebook-plus-agent concept: a visible page, handwritten/sketchnote-style content, diagrams, research activity, templates, and an assistant that works alongside the page. Use that product direction for interaction and composition. Do not copy its brand identity or assume its exact CSS values.
-
+ 
+The interface should feel warm, tactile, calm, focused, and quietly intelligent; more like an organized notebook desk than a corporate dashboard; expressive inside notebook pages, restrained everywhere else.
+ 
 ## 1.3 Experience hierarchy
-
 1. Notebook page and user-created content.
 2. Notebook navigation and page organization.
 3. Contextual AI agent.
 4. Global application controls.
 5. Decorative details.
-
+ 
 If decoration competes with the page, remove the decoration.
-
+ 
+## 1.4 Core product promises (drive every screen)
+1. **Write, draw, or just ask.** Pen, typing, voice, and agent all produce page content.
+2. **Everything is a real element.** Agent output is editable, movable, recolorable. Never a flat image.
+3. **Research happens visibly.** The agent shows what it searched and read.
+4. **Pages stay current.** Scheduled tasks add or refresh pages automatically.
+5. **Your work leaves the app cleanly.** PDF, PNG, ZIP, and share links.
+ 
 ---
-
+ 
 # 2. Brand color system
-
-The existing Inkfolio palette is retained. Do not replace it with a generic AI palette.
-
-## 2.1 Core brand tokens
-
+ 
+## 2.1 Core tokens
+ 
 | Token | Hex | Intended use |
 |---|---|---|
 | `forest-900` | `#172F29` | Deep brand surfaces, strongest green text |
 | `forest-700` | `#23483D` | Primary brand, primary buttons, active states |
 | `forest-100` | `#DCE8E1` | Selected navigation, subtle green surfaces |
-| `orange-600` | `#D98252` | AI actions, creative emphasis, selected markers |
-| `orange-100` | `#F5E5D9` | Soft agent callouts and warm selection surfaces |
-| `paper-100` | `#F7F4EC` | Main application background |
+| `orange-600` | `#D98252` | AI actions, creative emphasis, agent marker |
+| `orange-100` | `#F5E5D9` | Soft agent callouts and warm selection |
+| `paper-100` | `#F7F4EC` | Main application and landing background |
 | `paper-50` | `#FFFEFA` | Notebook page and elevated paper surfaces |
-| `yellow-400` | `#E8C96A` | Small sticky-note accents and highlights |
+| `yellow-400` | `#E8C96A` | Sticky-note accents and highlights |
 | `ink-900` | `#252923` | Main text |
 | `ink-600` | `#62675F` | Supporting text |
 | `ink-400` | `#92958C` | Muted labels and placeholders |
 | `line-200` | `#E5E1D7` | Borders, separators, page edges |
+| `line-300` | `#D5D0C5` | Strong borders |
 | `danger-600` | `#B94C43` | Destructive and error states |
-| `success-700` | `#477A5C` | Successful save and completion states |
-
+| `success-700` | `#477A5C` | Saved, online, completed |
+ 
 ## 2.2 Color distribution
-
-Use this approximate distribution as a visual check, not as a rigid pixel calculation:
-
 - 65–75% paper cream and paper white.
-- 15–20% neutral ink, borders, and muted surfaces.
+- 15–20% neutral ink, borders, muted surfaces.
 - 5–10% forest green.
 - 2–4% warm orange.
-- Less than 2% yellow.
-
-The interface should read as a warm paper environment with green structure and small orange moments. If the page looks mostly green or orange, the accent colors are being overused.
-
+- Under 2% yellow.
+ 
+The landing page follows the same ratio. The dark `forest-900` surface is allowed for **one** band only (the final CTA or footer), never several.
+ 
 ## 2.3 Semantic mapping
-
+ 
 | UI purpose | Token |
 |---|---|
-| App background | `paper-100` |
-| Main content surface | `paper-50` |
-| Primary button | `forest-700` |
-| Primary button hover | `forest-900` |
-| Active navigation background | `forest-100` |
-| Active navigation text | `forest-900` |
-| Standard text | `ink-900` |
-| Secondary text | `ink-600` |
-| Placeholder | `ink-400` |
-| Standard border | `line-200` |
-| AI/agent indicator | `orange-600` |
+| App / landing background | `paper-100` |
+| Main content surface, notebook page | `paper-50` |
+| Primary button | `forest-700` (hover `forest-900`) |
+| Active navigation | `forest-100` bg, `forest-900` text |
+| Text / secondary / placeholder | `ink-900` / `ink-600` / `ink-400` |
+| Border | `line-200` |
+| AI / agent indicator | `orange-600` |
 | AI soft background | `orange-100` |
-| Sticky-note accent | `yellow-400` |
-| Error | `danger-600` |
-| Success | `success-700` |
-
+| Sticky note | `yellow-400` |
+| "Online", "Saved", "Done" | `success-700` |
+| Error / destructive | `danger-600` |
+| "Best value" / "New" badge | `orange-100` bg + `orange-600`-family dark text or `forest-100` bg + `forest-900` text |
+ 
 ## 2.4 Color rules
-
-- Never use purple-blue gradients, neon colors, or glowing AI effects.
-- Never use orange for long text or large full-screen backgrounds.
-- Never use yellow for small text on cream.
-- Do not use green for every icon. Neutral icons should remain neutral.
-- Use a tinted surface only when it communicates selection, grouping, or meaning.
-- Do not put every notebook card in a different bright color.
-- Use the same semantic color for the same meaning across every screen.
-- Ensure text contrast is readable. Do not reduce opacity to the point that metadata becomes difficult to read.
-
-## 2.5 Notebook cover color family
-
-Notebook covers may use restrained variations derived from the Inkfolio palette. They are cover treatments, not new global UI colors.
-
-Approved cover directions:
-- Forest: `#23483D` with cream typography.
-- Deep forest: `#172F29` with cream typography.
-- Sage paper: `#DCE8E1` with forest typography.
-- Warm paper: `#F5E5D9` with deep ink typography.
-- Cream: `#F7F4EC` with forest typography.
-- Muted yellow: `#E8C96A` with deep ink typography.
-
-Avoid rainbow cover grids. Keep cover treatments consistent and let the notebook title provide distinction.
-
+- No purple-blue gradients, neon, or glowing AI effects.
+- No orange for long text or large backgrounds.
+- No yellow for small text on cream.
+- Neutral icons stay neutral; do not make every icon green.
+- Tint a surface only to communicate selection, grouping, or meaning.
+- Same meaning = same color on every screen.
+- Metadata must stay readable; do not drop opacity until contrast fails.
+ 
+## 2.5 Notebook cover colors
+Cover treatments only, not global UI colors.
+- Forest `#23483D` + cream type.
+- Deep forest `#172F29` + cream type.
+- Sage `#DCE8E1` + forest type.
+- Warm paper `#F5E5D9` + deep ink type.
+- Cream `#F7F4EC` + forest type.
+- Muted yellow `#E8C96A` + deep ink type.
+ 
+No rainbow cover grids.
+ 
 ---
-
+ 
 # 3. Typography system
-
-Typography is a core part of Inkfolio’s identity. Use a controlled four-font system, each with a specific job. Do not use all fonts everywhere.
-
-## 3.1 Font families and roles
-
-### A. Inter — application UI
-
-**Role:** Navigation, buttons, inputs, labels, metadata, settings, menus, and all standard interface text.
-
-- Weights: 400, 500, 600, 700.
-- Default body weight: 400.
-- Labels and controls: 500.
-- Section headings: 600.
-- Strong emphasis: 600 or 700, used sparingly.
-
-Inter is the functional workhorse. It must remain consistent throughout the app shell.
-
-### B. Instrument Serif — editorial display
-
-**Role:** Marketing headlines, selected large notebook titles, empty-state headline, and occasional editorial moments.
-
-- Weights: 400 and italic 400 where supported.
-- Do not use it for buttons, menus, form labels, or dense interface copy.
-- Use it sparingly. It should create contrast, not become the default font.
-
-### C. Caveat — handwritten notebook annotations
-
-**Role:** Handwritten-looking content inside notebook pages, sketchnote labels, small handwritten callouts, and selected sticky-note text.
-
-- Weights: 400 and 500.
-- Use only inside the notebook content layer.
-- Do not use it for navigation, buttons, menus, or normal paragraph UI.
-- Keep handwriting legible. Avoid long blocks of small handwritten text.
-
-### D. JetBrains Mono — technical content
-
-**Role:** Code blocks, keyboard shortcuts, technical identifiers, and compact technical metadata.
-
-- Weights: 400 and 500.
-- Use only where a monospaced typeface improves recognition.
-- Do not use it for normal UI copy.
-
-## 3.2 Font loading
-
-Use the framework’s existing font-loading method. In Next.js, prefer `next/font/google` if the project already permits Google font optimization. Avoid adding a second font-loading system.
-
-Suggested families:
-- Inter
-- Instrument Serif
-- Caveat
-- JetBrains Mono
-
-Provide sensible fallbacks:
+ 
+Four fonts, each with one job.
+ 
+## 3.1 Roles
+- **Inter** — all application and landing UI: nav, buttons, inputs, labels, body, metadata, pricing, FAQ. Weights 400/500/600/700.
+- **Instrument Serif** — editorial display: landing hero and section headlines, final CTA headline, empty-state headline, selected notebook titles. Weight 400 + italic.
+- **Caveat** — handwriting, **only inside notebook page content** (page titles, sketchnote labels, diagram labels, sticky text). Weights 400/500.
+- **JetBrains Mono** — code blocks, shortcuts, URL bar text in the research preview, technical IDs. Weights 400/500.
+ 
+## 3.2 Loading and fallbacks
+Use the project's existing font-loading method (in Next.js, `next/font/google`). Do not add a second system.
 - Inter → `Arial, sans-serif`
 - Instrument Serif → `Georgia, serif`
 - Caveat → `cursive`
 - JetBrains Mono → `ui-monospace, SFMono-Regular, monospace`
-
-Do not silently substitute a decorative font if a font fails to load.
-
-## 3.3 UI typography scale
-
-All sizes below are desktop defaults. On small screens, reduce display sizes carefully while keeping body text readable.
-
-| Style token | Font | Size | Weight | Line height | Letter spacing | Use |
+ 
+Never silently substitute a decorative font.
+ 
+## 3.3 Scale
+ 
+| Token | Font | Size | Weight | Line height | Tracking | Use |
 |---|---|---:|---:|---:|---:|---|
-| `display-xl` | Instrument Serif | 56 px | 400 | 1.05 | -1.2 px | Marketing hero only |
-| `display-lg` | Instrument Serif | 44 px | 400 | 1.08 | -0.8 px | Large editorial headline |
+| `display-xl` | Instrument Serif | 64 px | 400 | 1.04 | -1.4 px | Landing hero headline (desktop) |
+| `display-lg` | Instrument Serif | 44 px | 400 | 1.08 | -0.8 px | Landing section headline, final CTA |
+| `display-md` | Instrument Serif | 32 px | 400 | 1.15 | -0.4 px | Large notebook title |
 | `page-title` | Inter | 30 px | 600 | 1.2 | -0.6 px | Workspace page title |
-| `notebook-title` | Instrument Serif or Inter | 28 px | 400 / 600 | 1.15 | -0.3 px | Notebook title, based on context |
-| `section-title` | Inter | 20 px | 600 | 1.3 | -0.2 px | Section heading |
-| `card-title` | Inter | 16 px | 600 | 1.35 | -0.1 px | Notebook and template cards |
-| `body-lg` | Inter | 16 px | 400 | 1.6 | 0 | Reading introduction |
+| `section-title` | Inter | 20 px | 600 | 1.3 | -0.2 px | In-app section heading |
+| `feature-title` | Inter | 18 px | 600 | 1.35 | -0.15 px | Landing feature card title |
+| `card-title` | Inter | 16 px | 600 | 1.35 | -0.1 px | Notebook, template, plan card |
+| `lead` | Inter | 18 px | 400 | 1.6 | 0 | Hero supporting paragraph |
+| `body-lg` | Inter | 16 px | 400 | 1.6 | 0 | Reading text |
 | `body` | Inter | 14 px | 400 | 1.55 | 0 | Standard interface body |
-| `label` | Inter | 13 px | 500 | 1.4 | 0 | Form labels and controls |
+| `label` | Inter | 13 px | 500 | 1.4 | 0 | Form labels, controls, filter tabs |
 | `button` | Inter | 14 px | 600 | 1 | 0 | Button text |
-| `metadata` | Inter | 12 px | 400 | 1.4 | 0.1 px | Dates and supporting details |
-| `micro` | Inter | 11 px | 500 | 1.3 | 0.2 px | Rare status labels |
-| `handwritten-title` | Caveat | 30 px | 500 | 1.1 | 0 | Notebook sketchnote title |
-| `handwritten-body` | Caveat | 22 px | 400 | 1.25 | 0 | Handwritten annotation |
-| `code` | JetBrains Mono | 13 px | 400 | 1.6 | 0 | Code and technical content |
-
-## 3.4 Typography rules
-
-- Use sentence case for headings and buttons.
-- Avoid all-caps labels except tiny, intentional category markers.
-- Do not use letter spacing to make every heading look futuristic.
-- Use Instrument Serif for editorial personality, not for dense information.
-- Use Caveat to simulate handwriting only within the page itself.
-- Keep metadata visibly secondary but still readable.
-- Avoid using more than two font families in one small UI component.
-- Use font weight and spacing before adding color to create hierarchy.
-
+| `metadata` | Inter | 12 px | 400 | 1.4 | 0.1 px | Dates, page counts, run times |
+| `eyebrow` | Inter | 12 px | 600 | 1.3 | 0.6 px | Section eyebrow ("Features", "How it works"); the only sanctioned uppercase use |
+| `micro` | Inter | 11 px | 500 | 1.3 | 0.2 px | Status text |
+| `handwritten-title` | Caveat | 34 px | 500 | 1.1 | 0 | Notebook page title |
+| `handwritten-sub` | Caveat | 22 px | 400 | 1.25 | 0 | Page subtitle, annotations |
+| `handwritten-label` | Caveat | 20 px | 500 | 1.2 | 0 | Diagram node labels |
+| `code` | JetBrains Mono | 13 px | 400 | 1.6 | 0 | Code and URLs |
+ 
+Mobile: `display-xl` → 40 px, `display-lg` → 32 px, `lead` → 16 px.
+ 
+## 3.4 Rules
+- Sentence case for headings and buttons.
+- Instrument Serif headlines may set **one** word or phrase in italic for emphasis; never more.
+- Caveat never appears in buttons, nav, menus, pricing, or FAQ.
+- Avoid more than two font families inside one small component. (Exception: the hero notebook preview, which intentionally shows Caveat page content next to Inter UI chrome.)
+ 
 ---
-
+ 
 # 4. Layout foundations
-
-## 4.1 Grid and spacing
-
-Use a 4 px base spacing system.
-
-| Token | Value |
-|---|---:|
-| `space-1` | 4 px |
-| `space-2` | 8 px |
-| `space-3` | 12 px |
-| `space-4` | 16 px |
-| `space-5` | 20 px |
-| `space-6` | 24 px |
-| `space-8` | 32 px |
-| `space-10` | 40 px |
-| `space-12` | 48 px |
-| `space-16` | 64 px |
-
-Use:
-- 8–12 px inside compact controls.
-- 16 px between related controls.
-- 20–24 px inside standard cards.
-- 24–32 px between content groups.
-- 40–64 px around major page sections.
-
-Do not choose arbitrary values when a spacing token is appropriate.
-
-## 4.2 Application shell dimensions
-
+ 
+## 4.1 Spacing (4 px base)
+`space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-5` 20 · `space-6` 24 · `space-8` 32 · `space-10` 40 · `space-12` 48 · `space-16` 64 · `space-20` 80 · `space-24` 96
+ 
+- 8–12 px inside compact controls; 16 px between related controls.
+- 20–24 px inside cards; 24–32 px between content groups.
+- App sections: 40–64 px. **Landing sections: 80–120 px vertical.**
+ 
+## 4.2 App shell dimensions
+ 
 | Element | Desktop | Tablet | Mobile |
 |---|---:|---:|---:|
-| Top application header | 64 px | 60 px | 56 px |
-| Expanded navigation | 248 px | Overlay | Drawer |
-| Collapsed navigation | 68 px | 64 px | Hidden |
-| Agent panel | 360 px | Overlay/drawer | Bottom sheet/full screen |
-| Main content horizontal padding | 40 px | 24 px | 16 px |
-| Main content max width | 1440 px | Flexible | Full width |
-
-These are starting dimensions. Keep the notebook page as the largest visual area.
-
-## 4.3 Radius system
-
-| Token | Value | Use |
-|---|---:|---|
-| `radius-xs` | 4 px | Small badges and tiny controls |
-| `radius-sm` | 8 px | Inputs and compact buttons |
-| `radius-md` | 12 px | Standard cards and menus |
-| `radius-lg` | 16 px | Large panels and dialogs |
-| `radius-xl` | 20 px | Special notebook/marketing surfaces |
-| `radius-full` | 999 px | Avatar, status dot, compact pill only |
-
-Avoid nesting rounded containers. A card inside a card should not automatically receive another rounded border.
-
-## 4.4 Borders and shadows
-
-- Standard border: 1 px solid `#E5E1D7`.
-- Strong border: 1 px solid `#D5D0C5`.
-- Focus ring: 2 px forest green with a visible offset.
-- Paper edge: subtle 1 px warm border.
-- Notebook paper shadow: soft and low-opacity, used to separate paper from the workspace.
-- Popover/dialog shadow: medium soft shadow.
-- Avoid card shadows as the default method of separating content.
-
+| Header | 64 px | 60 px | 56 px |
+| Expanded nav | 248 px | Overlay | Drawer |
+| Collapsed nav | 68 px | 64 px | Hidden |
+| Agent panel | 360 px | Overlay/drawer | Bottom sheet |
+| Content padding | 40 px | 24 px | 16 px |
+| Content max width | 1440 px | Flexible | Full |
+ 
+## 4.3 Landing dimensions
+ 
+| Element | Desktop | Tablet | Mobile |
+|---|---:|---:|---:|
+| Landing nav height | 64 px | 60 px | 56 px |
+| Content max width | 1200 px | Flexible | Full |
+| Hero text max width | 720 px | 640 px | Full |
+| Horizontal padding | 32 px | 24 px | 16 px |
+ 
+## 4.4 Radius
+`radius-xs` 4 · `radius-sm` 8 · `radius-md` 12 · `radius-lg` 16 · `radius-xl` 20 · `radius-full` 999 (avatars, status dots, badges, announcement pill only).
+ 
+Avoid nested rounded containers.
+ 
+## 4.5 Borders and shadows
+- Border 1 px `line-200`; strong 1 px `line-300`.
+- Focus ring: 2 px forest, 2 px offset.
+- Paper shadow: soft, low-opacity (e.g. `0 1px 2px rgba(23,47,41,.06), 0 12px 32px rgba(23,47,41,.08)`), used on notebook pages and the hero preview.
+- Popover/dialog shadow: medium soft.
+- Borders, not shadows, separate ordinary cards.
+ 
 ---
-
-# 5. Surfaces and visual materials
-
-Inkfolio has three principal surface types.
-
-## 5.1 Workspace surface
-
-- Background: `paper-100`.
-- Used for the application shell and canvas surroundings.
-- No noisy textures.
-- Optional very subtle paper grain only if it does not reduce text clarity or create rendering cost.
-
-## 5.2 Paper surface
-
-- Background: `paper-50`.
-- Used for notebook sheets, reading areas, and content cards.
-- Border: `line-200`.
-- Paper may have a restrained shadow when placed on the workspace.
-- Keep the paper surface visually calm.
-
-## 5.3 Utility surface
-
-- Used for menus, toolbars, dialogs, and floating panels.
-- Background: `paper-50`.
-- Border: `line-200`.
-- Shadow only when floating above another surface.
-- Keep controls compact and functional.
-
+ 
+# 5. Surfaces and materials
+ 
+- **Workspace/landing surface** — `paper-100`. Optional very subtle paper grain only if it costs nothing in clarity or performance.
+- **Paper surface** — `paper-50` + `line-200` border. Notebook sheets, cards, pricing cards.
+- **Utility surface** — `paper-50`, border, shadow only when floating. Menus, toolbars, dialogs.
+- **Deep surface** — `forest-900`, one band per landing page maximum.
+ 
 ---
-
+ 
 # 6. Iconography and illustration
-
-## 6.1 Icon system
-
-Use Lucide icons consistently.
-
-- Standard icon size: 18 px.
-- Compact icon size: 16 px.
-- Large feature icon: 22–24 px.
-- Stroke width: approximately 1.75–2 px.
-- Use consistent stroke style throughout the application.
-
-Do not mix Lucide, emoji, filled icon packs, and random SVG styles.
-
+ 
+## 6.1 Icons
+Lucide only. 16 px compact, 18 px standard, 22–24 px feature. Stroke 1.75–2.
+ 
 ## 6.2 Icon color
-
-- Default: `ink-600`.
-- Active: `forest-700`.
-- Disabled: `ink-400`.
-- Destructive: `danger-600`.
-- AI-related: `orange-600` only where the icon represents an AI action.
-
+Default `ink-600` · active `forest-700` · disabled `ink-400` · destructive `danger-600` · AI action `orange-600`.
+ 
 ## 6.3 Illustration
-
-Prefer real interface previews, notebook content, simple diagrams, and product-generated examples. Do not use generic robot illustrations, glowing brains, random abstract blobs, or decorative AI imagery.
-
+Prefer real interface previews, real notebook content, and simple diagrams. No robots, glowing brains, abstract blobs, or stock imagery.
+ 
+## 6.4 Hand-drawn diagram style (inside notebook pages)
+- Stroke: 2–2.5 px, round caps and joins, slightly imperfect lines are welcome.
+- Ink colors: `ink-900` default, `forest-700` for structure, `orange-600` for emphasis, `yellow-400` for highlighter.
+- Diagram nodes: rounded hand-drawn boxes with a Caveat label and a Lucide-style or simple drawn glyph, connected by arrows.
+- Never use photographic or 3D imagery inside a page.
+ 
 ---
-
+ 
 # 7. Core product shell
-
+ 
 ## 7.1 Header
-
-The application header is functional, compact, and quiet.
-
-- Height: 64 px desktop.
-- Background: `paper-50` or `paper-100`, depending on the page.
-- Bottom border: 1 px `line-200`.
-- Horizontal padding: 24–32 px.
-- Logo and product name on the left.
-- Search and primary action in the center/right as appropriate.
-- Avatar and account menu on the right.
-
-Header controls should not compete with notebook content.
-
+64 px, `paper-50` or `paper-100`, bottom border `line-200`, 24–32 px padding. Logo left, search center/right, primary action, avatar right. Quiet.
+ 
 ## 7.2 Navigation
-
-- Expanded width: 248 px.
-- Collapsed width: 68 px.
-- Background: `paper-100` or `paper-50`.
-- Active item: `forest-100` background with `forest-900` text.
-- Navigation label: Inter 13 px / 500.
-- Icon: 18 px.
-- Row height: 40–44 px.
-- Group labels: Inter 11 px / 600, muted, restrained letter spacing.
-
-Do not turn the navigation into a large dashboard menu with unnecessary sections.
-
-## 7.3 Notebook Shelf page
-
-The Notebook Shelf is a library, not an analytics dashboard.
-
-### Header content
-
-- Inkfolio logo and name.
-- Notebook search.
-- Create Notebook primary action.
-- User avatar and account dropdown.
-
-### Main introduction
-
-- Greeting uses the authenticated user's actual display name.
-- Heading uses `page-title` or a restrained editorial style.
-- Supporting line should be short and useful.
-- Do not hardcode a sample user name.
-
-### Notebook grid
-
-- Desktop: 3 or 4 columns depending on available width.
-- Tablet: 2 columns.
-- Mobile: 1 column or a compact 2-column layout only if cover previews remain readable.
-- Gap: 20–24 px.
-- Notebook cover should have a consistent aspect ratio, approximately 4:3 or 3:2.
-- Title and metadata sit below the cover, not overlaid by default.
-- Use cover variants from the approved cover color family.
-- Keep hover states subtle: slight elevation or border emphasis, not large zoom animations.
-- The create-new placeholder is visually distinct but not louder than existing notebooks.
-
-### Notebook card
-
-- Cover first, title second, metadata third.
-- Title: Inter 15–16 px / 600.
-- Metadata: Inter 12 px / 400, `ink-600`.
-- Card background should not be another nested white box if the page already uses a white surface.
-- No random stock images. Use intentional cover designs, page previews, or actual notebook thumbnails.
-
+Expanded 248 px / collapsed 68 px. Active: `forest-100` bg + `forest-900` text. Item label Inter 13/500, icon 18 px, row 40–44 px. Group labels Inter 11/600 muted.
+ 
+## 7.3 Notebook Shelf
+A library, not an analytics dashboard.
+- Header: logo, search, **Create notebook** primary action, avatar menu.
+- Greeting uses the authenticated user's real display name. Never hard-code a name.
+- Grid: 3–4 columns desktop, 2 tablet, 1 mobile; gap 20–24 px.
+- Cover aspect ratio 4:3 or 3:2, title and metadata below the cover.
+- Card: cover → title (Inter 15–16/600) → metadata (Inter 12, `ink-600`, e.g. "8 pages · edited 2h ago", real data only).
+- Hover: subtle border or 2 px lift. No zoom.
+- Create-new placeholder: dashed `line-300` border, quieter than real notebooks.
+ 
 ---
-
+ 
 # 8. Notebook editor — primary product experience
-
-The editor is the defining Inkfolio screen.
-
-## 8.1 Overall composition
-
-The editor has three coordinated regions:
-1. Navigation/sidebar.
-2. Notebook page and canvas.
-3. Contextual AI agent panel.
-
-The page must receive the majority of visual attention.
-
-## 8.2 Notebook canvas
-
-- Workspace background: `paper-100`.
-- Page background: `paper-50`.
-- Page border: `line-200`.
-- Page should appear like a real sheet on a desk.
-- Support blank, lined, dotted, and grid page backgrounds.
-- Guides must be subtle and never compete with content.
-- Allow free placement of objects while providing alignment and snapping aids.
-
-## 8.3 Page content typography
-
-Inside the notebook, content can use more expressive typography than the surrounding UI.
-
-- Main page heading: Inter 24–30 px or Instrument Serif 30–36 px, depending on template.
-- Section heading: Inter 17–20 px / 600.
-- Normal typed paragraph: Inter 15–16 px / 400, line-height 1.6.
-- Handwritten notes: Caveat 21–30 px.
-- Diagram labels: Inter 12–14 px or Caveat 18–22 px where appropriate.
-- Equations: suitable math rendering, visually aligned with surrounding content.
+ 
+## 8.1 Composition
+Three coordinated regions: navigation, notebook page/canvas, contextual agent panel. The page gets most of the visual weight.
+ 
+## 8.2 Editor top bar (from reference pattern)
+A slim bar above the page containing:
+- Left: notebook name · page name · **"Page X of Y"** in `metadata`.
+- Center/right: save state (**Saved** with a small `success-700` dot, or "Saving…" with a spinner), **Share** secondary button.
+- Optional page-tab strip: small numbered square tabs (1, 2, 3, 4…), 28–32 px, active tab `forest-700` bg with `paper-50` text, inactive `paper-50` with `line-200` border. Overflow collapses into a "+N" control.
+ 
+Save state must reflect real state. Never show "Saved" as a static label.
+ 
+## 8.3 Canvas
+- Workspace `paper-100`, page `paper-50`, border `line-200`, paper shadow.
+- Page looks like a sheet on a desk, centered, with generous margin.
+- Backgrounds: blank, lined, grid, dotted. Guides subtle, never competing with content.
+- Free placement with alignment and snapping aids.
+ 
+## 8.4 Page content typography
+- Page heading: Caveat `handwritten-title` for sketchnote templates, or Inter 24–30/600 / Instrument Serif 30–36 for typed templates.
+- Subtitle: Caveat `handwritten-sub`, `ink-600`.
+- Typed paragraph: Inter 15–16/400, line-height 1.6.
+- Key-points list: Caveat 22 px with hand-drawn bullet marks, or Inter 15 px in typed templates.
+- Diagram labels: Caveat 18–22 px or Inter 12–14 px.
+- Equations: real math rendering (LaTeX), aligned to surrounding content.
 - Code: JetBrains Mono 13–14 px.
-
-Keep handwriting and typed content distinguishable. Do not render the entire notebook in a handwriting font.
-
-## 8.4 Page elements
-
-Elements should look like movable objects on a notebook page.
-
-Supported visual element types:
-- Text blocks.
-- Handwritten annotations.
-- Sticky notes.
-- Pen and highlighter strokes.
-- Shapes and arrows.
-- Tables.
-- Code blocks.
-- Equations.
-- Images and file previews.
-- Link previews.
-- Diagrams and sketchnotes.
-
-Each element needs clear selection, focus, hover, drag, resize, and editing states where applicable.
-
-## 8.5 Sticky notes
-
-- Use muted paper-inspired fills.
-- Yellow is the signature note accent.
-- Text must use `ink-900`.
-- Use subtle edge/shadow to separate the note from the page.
-- Avoid neon sticky-note colors.
-- Use Caveat only for handwritten-style notes; normal notes can use Inter.
-
+ 
+Handwriting and typed content must remain distinguishable. Never render a whole notebook in Caveat.
+ 
+## 8.5 Element types
+Text blocks, handwritten annotations, sticky notes, pen and highlighter strokes, shapes and arrows, tables, code blocks, LaTeX equations, images and files, link previews, diagrams and sketchnotes.
+ 
+Each needs hover, selection, focus, drag, resize, and editing states.
+ 
+## 8.6 Sticky notes
+- Muted paper-inspired fills; yellow is the signature.
+- Text `ink-900`; Caveat for handwritten notes, Inter for typed.
+- Slight rotation allowed (−2° to 2°), subtle edge shadow.
+- A **Recap sticky** (equation or summary at the page's end) is a recommended agent output pattern.
+ 
+## 8.7 Element toolbar
+Floating utility surface listing pen, highlighter, text, sticky, shape/arrow, table, code, equation, link, image/file. Lucide 18 px icons, 40 px targets, active tool `forest-100` bg. Tool names appear in tooltips and `aria-label`s.
+ 
 ---
-
+ 
 # 9. AI agent experience
-
-## 9.1 Visual role
-
-The agent is a contextual research partner that lives beside the notebook. It should not look like a generic messaging application.
-
-## 9.2 Panel layout
-
-- Desktop width: 340–380 px.
-- Background: `paper-50`.
-- Left divider: `line-200`.
-- Header: compact with agent name and status.
-- Conversation area: flexible and scrollable.
-- Prompt composer: anchored at the bottom.
-- Suggested actions: compact, contextual, and optional.
-
-## 9.3 Agent typography and color
-
-- Agent title: Inter 14–16 px / 600.
-- Status: Inter 11–12 px.
-- Response: Inter 14 px / 400, line-height 1.55.
-- Tool/action labels: Inter 12 px / 500.
-- Agent accent: `orange-600`.
-- Agent soft surface: `orange-100` used sparingly.
-- Main action button: `forest-700`.
-
-## 9.4 Agent response structure
-
-When the agent performs work, show understandable steps:
-- Understanding the request.
-- Researching or reading sources.
-- Planning the page structure.
-- Creating or updating page elements.
-- Completion with a concise summary.
-
-Only show steps that are actually happening. Do not fabricate tool activity or claim that a task is complete before it is.
-
-## 9.5 Generated content distinction
-
-AI-generated content must be identifiable without making the entire page orange. Use a small agent marker, source note, or subtle outline. Preserve the user's ability to edit generated content like any other page element.
-
-## 9.6 Research sources
-
-- Display source title and domain.
-- Use clear source links.
-- Separate evidence from the agent's own summary.
-- Do not invent citations or imply web research occurred if it did not.
-
+ 
+## 9.1 Role
+A contextual research partner beside the notebook. Not a generic messaging app.
+ 
+## 9.2 Panel
+- Width 340–380 px, `paper-50`, left border `line-200`.
+- Header: **Agent** title (Inter 14–16/600), status line with a dot (`success-700` "Online" only when actually connected).
+- Scrollable conversation, composer anchored bottom ("Ask the agent…").
+- Optional suggested prompts as compact chips (see 9.6).
+ 
+## 9.3 Message styles
+- User prompt: right-aligned or full-width block on `forest-100`, Inter 14, radius 12.
+- Agent response: no bubble; Inter 14/400 on `paper-50`, with a small `orange-600` agent marker.
+- Never use heavy chat-bubble styling or avatars with robot faces.
+ 
+## 9.4 Step checklist (reference pattern)
+Agent work is shown as a vertical checklist, one line per real step, Inter 12–13/500:
+1. Read the page and template
+2. Planned a layout
+3. Drew the diagram
+4. Wrote key points
+5. Added a recap sticky
+ 
+- Completed step: check icon `success-700`, text `ink-900`.
+- Active step: spinner or pulsing dot `orange-600`, text `ink-900`.
+- Pending step: empty circle `line-300`, text `ink-400`.
+- **Steps are generated from real agent events.** Never script fake progress.
+ 
+## 9.5 Completion message
+One or two sentences, plain language, stating what was created and that it is editable. Example structure: "Done. Everything I added is a real element — drag, recolor, or ask me to revise." Shown only after the work is actually finished.
+ 
+## 9.6 Suggested prompt chips
+Compact secondary-style chips above the composer, 32 px tall, Inter 12–13/500, `paper-50` + `line-200`, radius 8. Examples: "Explain a topic as a sketchnote", "Summarize this PDF into study notes", "Make a weekly plan from my to-dos". Each chip must actually submit its prompt.
+ 
+## 9.7 Generated-content distinction
+Small `orange-600` agent marker, source note, or subtle outline on agent-created elements. Never recolor the whole page. Generated content is editable like any other element.
+ 
+## 9.8 Research sources
+Show title + domain per source, clear links, evidence separated from the agent's summary. Never invent citations or imply web research occurred when it did not.
+ 
+## 9.9 Cloud-browser research view
+When the agent browses, show a compact **browser card**:
+- Top row: URL bar (JetBrains Mono 12 px, `ink-600`, `paper-100` field, `line-200` border, radius 8) with the real current URL.
+- Below: step list (e.g. "Search for recent studies", "Read 3 top sources", "Write findings to page 4") using the checklist styling above.
+- Optional small screenshot thumbnail from the actual session. No fake page imagery.
+ 
+## 9.10 Voice notes
+- **Voice note card:** record button (`forest-700` circle, 44 px, `paper-50` mic icon), elapsed time in `metadata`, a waveform in `ink-400` that turns `orange-600` while recording, and a live transcript line.
+- Transcribed text lands on the page as handwriting-style or typed text, per the user's setting.
+- Show real recording state and real transcript only.
+ 
+## 9.11 Scheduled tasks
+- **Task row:** task name (Inter 14/600), schedule line (`metadata`, e.g. "Weekdays · 8:00"), next-run time, last-run result ("Added 2 pages"), toggle switch.
+- Toggle on = `forest-700`; off = `line-300`.
+- Detail view shows **full run history** with timestamp, status icon, and a link to the created pages.
+- All schedule data real; never fabricated.
+ 
 ---
-
+ 
 # 10. Templates and page types
-
-Templates should be presented as usable page structures, not decorative marketing tiles.
-
-Categories:
-- Basic: Blank, Lined, Grid, Dotted.
-- Planning: Daily planner, Weekly planner, Monthly planner.
-- Creator: Content planner, Idea journal, Brainstorm.
-- Learning: Study notes, Cornell notes, Research.
-- Developer: Technical notes, Project plan.
-
-Each template preview should visibly show its page structure. Keep preview scale and card dimensions consistent.
-
+ 
+## 10.1 Categories and templates
+| Category | Templates |
+|---|---|
+| Basic | Blank, Lined, Grid, Dotted |
+| Planners | Daily planner, Weekly planner, Monthly planner |
+| Creators | Content planner, Brainstorm, Idea journal |
+| Learning | Study notes, Cornell notes, Research |
+| Developers | Project plan, Technical notes |
+ 
+The category counts shown in tabs must match the real number of templates.
+ 
+## 10.2 Template card
+- `paper-50`, `line-200` border, radius 12, padding 16.
+- **Preview area** at the top (aspect ~4:3) showing the template's actual page structure drawn with thin `line-300` lines; no emoji.
+- Name Inter 15/600, one-line description Inter 13/400 `ink-600`.
+- Hover: border `line-300` + 2 px lift. Selected: 2 px `forest-700` border.
+- Consistent card dimensions across all categories.
+ 
+## 10.3 Category tabs
+Horizontal tab row: label + count (e.g. "Learning 3"). Inter 13/500. Active tab `forest-700` bg with `paper-50` text; inactive transparent with `ink-600` text; hover `forest-100`. Radius 8, height 36. Keyboard-navigable with arrow keys.
+ 
+## 10.4 Remembered default
+Each notebook remembers its favorite template for new pages. Show it as a small "Default" marker on that template in the picker. Behavior must be real.
+ 
 ---
-
+ 
 # 11. Component specifications
-
+ 
 ## 11.1 Buttons
-
-### Primary
-- Height: 40 px standard; 44 px comfortable.
-- Horizontal padding: 16 px.
-- Background: `forest-700`.
-- Text: `paper-50`, Inter 14 px / 600.
-- Radius: 8 px.
-- Hover: `forest-900`.
-- Focus: visible forest focus ring.
-- Disabled: muted background and text with clear disabled semantics.
-
-### Secondary
-- Height: 40 px.
-- Background: transparent or `paper-50`.
-- Border: 1 px `line-200`.
-- Text: `ink-900`.
-- Hover: subtle warm neutral surface.
-
-### Tertiary
-- Text-only.
-- No permanent border.
-- Use for low-priority actions.
-
-### Destructive
-- Use `danger-600`.
-- Never use orange to communicate destructive action.
-
+- **Primary:** 40 px (44 comfortable), padding 0 16, `forest-700` bg, `paper-50` text, Inter 14/600, radius 8, hover `forest-900`.
+- **Primary large (landing hero/CTA):** 48 px, padding 0 24.
+- **Secondary:** 40 px, transparent/`paper-50`, 1 px `line-200`, `ink-900`, hover warm neutral.
+- **Tertiary:** text-only.
+- **Destructive:** `danger-600`. Never orange.
+- Every button: visible focus ring, disabled state, loading state where relevant.
+ 
 ## 11.2 Inputs
-
-- Height: 40–44 px.
-- Background: `paper-50`.
-- Border: 1 px `line-200`.
-- Radius: 8 px.
-- Text: Inter 14 px.
-- Placeholder: `ink-400`.
-- Focus: forest ring and border.
-- Error: `danger-600` border plus clear explanatory text.
-
-## 11.3 Search field
-
-- Height: 40 px.
-- Leading search icon.
-- Optional keyboard shortcut hint.
-- Avoid oversized pill search bars.
-- Search should have visible focus and empty-result states.
-
+40–44 px, `paper-50`, 1 px `line-200`, radius 8, Inter 14, placeholder `ink-400`, focus forest ring, error `danger-600` plus message.
+ 
+## 11.3 Search
+40 px, leading icon, optional shortcut hint (JetBrains Mono), visible focus and empty-result state. No oversized pill.
+ 
 ## 11.4 Avatar and dropdown
-
-- Avatar: 32–36 px.
-- Dropdown width: approximately 220–260 px.
-- Menu row height: 40 px.
-- Menu background: `paper-50`.
-- Border: `line-200`.
-- Soft floating shadow.
-- Sign Out is visually separated and uses destructive semantics only if the design system requires it.
-
+Avatar 32–36 px. Menu 220–260 px wide, rows 40 px, `paper-50`, `line-200`, soft shadow. Sign out separated.
+ 
 ## 11.5 Cards
-
-- Standard radius: 12 px.
-- Border: 1 px `line-200`.
-- Padding: 16–24 px depending on content.
-- Do not add shadow by default.
-- Hover state should be subtle and consistent.
-- Avoid cards nested inside cards without a clear structural reason.
-
-## 11.6 Tooltips, popovers, and dialogs
-
-- Tooltips: compact, high contrast, short delay.
-- Popovers: paper surface, thin border, restrained shadow.
-- Dialogs: clear title, concise content, explicit actions.
-- Keep keyboard focus inside modal dialogs and restore focus on close.
-
+Radius 12, border `line-200`, padding 16–24, no default shadow, subtle hover. No unjustified nesting.
+ 
+## 11.6 Badges and pills
+- **Announcement pill (landing):** radius-full, height 32, `paper-50` bg, 1 px `line-200`, padding 4 12 4 4. Left: small `orange-100` chip with "New" (Inter 11/600, dark orange-brown text for contrast, e.g. `#8A4A25`). Right: short text (Inter 13/500, `ink-900`) + chevron. Links to the feature.
+- **Plan badge ("Best value"):** radius-full, `orange-100` bg, dark orange-brown text, Inter 12/600.
+- **Status dot:** 8 px circle, `success-700`, paired with text, never alone.
+ 
+## 11.7 Export chips
+Small secondary chips labeled **PDF**, **PNG**, **ZIP**: height 28, JetBrains Mono 12/500, `paper-100` bg, `line-200` border, radius 6. Used on the share/export UI and in the landing preview. Share link field: JetBrains Mono 12, truncated, with a copy icon button.
+ 
+## 11.8 Accordion (FAQ)
+- Row: full-width, 64 px min height, bottom border `line-200`.
+- Question Inter 16/600, chevron icon 18 px rotating 180° on open (180 ms).
+- Answer Inter 15/400, `ink-600`, max width 680 px, padding-bottom 24.
+- Single or multi-open allowed; implemented with real `button` + `aria-expanded` + `aria-controls`.
+ 
+## 11.9 Toggle switch
+36×20 track, 16 px thumb, on `forest-700`, off `line-300`, focus ring, `role="switch"` + `aria-checked`.
+ 
+## 11.10 Tooltips, popovers, dialogs
+Tooltips compact and high contrast; popovers paper surface with thin border; dialogs have a clear title and explicit actions; trap focus and restore it on close.
+ 
 ---
-
-# 12. Motion and interaction states
-
-## 12.1 Timing
-
+ 
+# 12. Motion and interaction
+ 
 | Interaction | Duration |
 |---|---:|
 | Hover/focus color | 120–160 ms |
 | Button press | 100–140 ms |
 | Dropdown/popover | 140–180 ms |
+| Accordion | 180 ms |
 | Side panel | 180–220 ms |
 | Page transition | 180–240 ms |
-
-Use restrained easing. Motion should explain state changes, not entertain.
-
-## 12.2 Required states
-
-Every interactive component should define:
-- Default.
-- Hover.
-- Focus-visible.
-- Pressed/active.
-- Disabled.
-- Loading, where relevant.
-- Error, where relevant.
-- Success, where relevant.
-
-Respect `prefers-reduced-motion`.
-
+| Landing scroll reveal | 400–500 ms, once |
+ 
+- Use calm easing (`cubic-bezier(0.2, 0, 0, 1)`).
+- Allowed expressive motion: hero page "drawing in" (strokes revealing over 2–3 s, once), agent checklist ticking through, template row scrolling.
+- Respect `prefers-reduced-motion`: all of the above become static final states.
+- Define default, hover, focus-visible, pressed, disabled, loading, error, success for every interactive component.
+ 
 ---
-
+ 
 # 13. Responsive behavior
-
-## Desktop (1200 px and above)
-- Full navigation and optional agent panel.
-- Notebook grid uses 3–4 columns.
-- Editor canvas remains spacious.
-- Header actions remain visible.
-
-## Tablet (768–1199 px)
-- Navigation collapses or becomes a drawer.
-- Agent panel becomes a drawer or overlay.
-- Notebook grid uses 2 columns.
-- Toolbar controls remain touch-friendly.
-
-## Mobile (below 768 px)
-- Do not squeeze the desktop three-column layout.
-- Use a focused page view.
-- Navigation becomes a drawer or dedicated screen.
-- Agent opens as a bottom sheet or full-screen view.
-- Notebook Shelf uses a single column when cover previews need space.
-- Touch targets should generally be at least 44 × 44 px.
-- Prioritize reading, quick capture, and lightweight editing.
-
+ 
+**Desktop (≥1200):** full nav + optional agent panel; shelf 3–4 columns; landing hero uses two-column composition where space allows.
+ 
+**Tablet (768–1199):** nav as drawer; agent as drawer/overlay; shelf 2 columns; landing bento becomes 2 columns.
+ 
+**Mobile (<768):** no squeezed three-column layout; focused page view; nav as drawer; agent as bottom sheet; shelf single column; landing sections stack, hero preview shows the notebook page with the agent card overlapping beneath it, pricing cards stack with the recommended plan first; touch targets ≥44×44.
+ 
 ---
-
-# 14. Accessibility and usability
-
-- Use semantic HTML and correct heading order.
-- Every input must have an accessible label.
-- Every icon-only button needs an accessible name.
-- Keyboard navigation must work across menus, dialogs, and editor controls.
-- Focus indicators must remain visible.
-- Do not rely on color alone to communicate state.
-- Maintain readable contrast for body text and metadata.
-- Respect reduced motion.
+ 
+# 14. Accessibility
+ 
+- Semantic HTML, correct heading order (one `h1` per page).
+- Labels on every input; accessible names on icon-only buttons.
+- Keyboard support across menus, dialogs, tabs, accordions, and editor controls.
+- Visible focus; no color-only state.
+- Readable contrast for body and metadata (aim for WCAG AA).
+- Hero preview is decorative: give it `aria-hidden` or a concise text alternative, and keep every claim from it also present in real page text.
+- Marquee or auto-scrolling rows must pause on hover/focus and stop under reduced motion.
 - Avoid tiny hit targets and dense toolbars.
-
+ 
 ---
-
-# 15. Anti-patterns — do not generate these
-
-These rules are mandatory.
-
+ 
+# 15. Anti-patterns
+ 
 - Generic AI SaaS dashboard.
-- Purple/blue AI gradients.
-- Glowing orbs, robot mascots, neural-network backgrounds.
-- Glassmorphism as a default surface.
-- Excessive rounded cards and nested containers.
-- Random emojis used as icons.
-- Mixed icon libraries.
+- Purple/blue AI gradients, glowing orbs, robot mascots, neural-network backgrounds.
+- Glassmorphism by default.
+- Excess rounded cards and nested containers.
+- Emoji used as UI icons; mixed icon libraries.
 - Rainbow notebook covers.
-- Decorative charts or fake metrics.
-- Fake user activity, testimonials, or usage counts.
+- Decorative charts, fake metrics, fake testimonials, fake usage counts.
 - Fake AI progress or invented research sources.
-- Oversized typography inside working screens.
-- Excessive shadows, borders, and separators.
-- Arbitrary colors outside the palette.
-- Unnecessary animations.
-- Placeholder controls that appear functional but do nothing.
+- Oversized type inside working screens.
+- Excess shadows, borders, separators.
+- Colors outside the palette.
+- Unnecessary animation.
+- Placeholder controls that look functional but do nothing.
 - Lorem ipsum in finished UI.
-- Handwriting fonts used for all application text.
-
-When in doubt, remove decoration and improve hierarchy, spacing, or content clarity.
-
+- Handwriting font for application text.
+ 
 ---
-
+ 
 # 16. Implementation contract for AI coding tools
-
-Before any UI implementation:
-
-1. Read this entire `design.md`.
+ 
+1. Read this whole file.
 2. Inspect the existing project, routes, components, styles, and font setup.
-3. Identify existing tokens and reuse them.
-4. Confirm the exact screen and requested scope.
+3. Reuse existing tokens.
+4. Confirm the exact screen and scope.
 5. Make the smallest coherent change.
-6. Preserve working authentication, APIs, database logic, and existing behavior unless explicitly asked to change them.
-7. Verify desktop, tablet, and mobile layouts.
-8. Check all visible interaction states.
-9. Compare the implementation against this document.
-
-## Engineering rules
-
-- Do not invent backend behavior to make the interface look complete.
-- Do not replace real application data with mock data.
-- If mock data is necessary for a visual-only prototype, label it clearly in code and never represent it as real user data.
-- Do not add dependencies without a clear need.
-- Do not rewrite architecture for a UI task.
+6. Preserve auth, APIs, database logic, and existing behavior unless asked.
+7. Verify desktop, tablet, mobile.
+8. Check all interaction states.
+9. Compare against this document.
+ 
+**Engineering rules**
+- Do not invent backend behavior to make UI look complete.
+- Do not replace real data with mock data. If a visual-only prototype needs mock data, label it in code and never present it as real user data.
+- No new dependencies without clear need.
+- No architecture rewrites for UI tasks.
 - Keep tokens centralized.
-- Reuse existing components when they fit the specification.
-- Do not create abstractions for every tiny element.
-- Never claim an interaction works if it is only a visual placeholder.
-- If a design detail conflicts with existing functionality, preserve functionality and report the conflict.
-
+- Never claim an interaction works if it is a placeholder.
+- If design conflicts with existing functionality, preserve functionality and report the conflict.
+ 
 ## Suggested CSS variables
-
 ```css
 :root {
   /* Brand */
@@ -757,64 +551,302 @@ Before any UI implementation:
   --color-orange-600: #D98252;
   --color-orange-100: #F5E5D9;
   --color-yellow-400: #E8C96A;
-
+ 
   /* Surfaces */
   --color-paper-100: #F7F4EC;
   --color-paper-50: #FFFEFA;
-
+ 
   /* Text and borders */
   --color-ink-900: #252923;
   --color-ink-600: #62675F;
   --color-ink-400: #92958C;
   --color-line-200: #E5E1D7;
-
+  --color-line-300: #D5D0C5;
+ 
   /* Semantic */
   --color-danger-600: #B94C43;
   --color-success-700: #477A5C;
-
+ 
   /* Typography */
   --font-ui: "Inter", Arial, sans-serif;
   --font-editorial: "Instrument Serif", Georgia, serif;
   --font-handwriting: "Caveat", cursive;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+ 
   /* Layout */
   --header-height: 64px;
   --sidebar-width: 248px;
   --agent-panel-width: 360px;
-
+  --landing-max-width: 1200px;
+ 
   /* Radius */
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 20px;
-
+  --radius-full: 999px;
+ 
+  /* Shadow */
+  --shadow-paper: 0 1px 2px rgba(23,47,41,.06), 0 12px 32px rgba(23,47,41,.08);
+  --shadow-float: 0 4px 12px rgba(23,47,41,.08), 0 16px 40px rgba(23,47,41,.12);
+ 
   /* Motion */
   --duration-fast: 140ms;
   --duration-normal: 180ms;
   --duration-panel: 220ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 ```
-
+ 
 ---
-
-# 17. Final quality gate
-
-Before marking a screen complete, answer all of these:
-
-- Does it look recognizably like Inkfolio?
+ 
+# 17. Landing page system (NEW)
+ 
+The landing page sells the product by **showing the product**. Same palette and fonts as the app; more editorial, more space.
+ 
+## 17.1 Section order
+1. Sticky navigation
+2. Announcement pill + hero
+3. Hero product preview
+4. Features (bento grid)
+5. How it works
+6. Templates showcase
+7. Pricing
+8. FAQ
+9. Final CTA
+10. Footer
+ 
+Anchor IDs: `#features`, `#templates`, `#pricing`, `#faq`.
+ 
+## 17.2 Sticky navigation
+- 64 px, `paper-100` at 85–90% opacity with a 1 px bottom border that appears on scroll. A light blur is acceptable here only; no glass effect.
+- Left: Inkfolio logo + wordmark.
+- Center (desktop): **Features · Templates · Pricing · FAQ** — Inter 14/500, `ink-600`, hover `ink-900`, active section `forest-700`.
+- Right: **Sign in** (tertiary) and **Get started free** (primary, 40 px).
+- Mobile: logo + primary button + menu icon button opening a drawer with the same links.
+- Links smooth-scroll to anchors and respect reduced motion.
+ 
+## 17.3 Hero
+- Centered or left-aligned stack, max width 720 px.
+- Order: announcement pill → `display-xl` headline → `lead` paragraph (≤2 lines of ~60 characters) → two buttons → reassurance line.
+- **Headline:** short, concrete, benefit-led, set in Instrument Serif. One word may be italic and `forest-700`. Example direction: "The notebook that takes notes for you." Write final copy to match the real product.
+- **Buttons:** primary large "Start writing — it's free", secondary large "See what it can do" (scrolls to `#features`).
+- **Reassurance line:** `metadata`, `ink-600`, e.g. "Free plan · No credit card needed". Only state what is true.
+- Background: flat `paper-100`. No gradient mesh. A very faint lined-paper or dot-grid texture (`line-200` at ≤40% opacity) is allowed behind the hero preview.
+ 
+## 17.4 Hero product preview
+The signature composition. A realistic, simplified Inkfolio editor.
+ 
+**Structure**
+- Container: `paper-50`, 1 px `line-200`, radius 16, `shadow-paper`, max width 1100 px, centered, overlapping the bottom of the hero with a 48 px negative margin when space allows.
+- **Top bar:** notebook name · page name · "Page 3 of 8" (metadata); right side "Saved" status and "Share" secondary button; numbered page tabs.
+- **Left/center: notebook page** (`paper-50`, lined or dotted guides) containing:
+  - Handwritten title (Caveat 34) and subtitle (Caveat 22, `ink-600`).
+  - A three-node flow diagram with hand-drawn boxes and arrows, Caveat labels.
+  - A "Key points" list with hand-drawn bullets.
+  - A yellow recap sticky with an equation.
+- **Right: agent panel** (360 px) with title "Agent", status "Online", a user prompt, the step checklist (all complete), and a completion message.
+- **Floating satellite cards** (optional, ≥1200 px): a **Voice note** card and a **Scheduled task** card, each `paper-50`, border, `shadow-float`, slightly overlapping the container edge, small rotation (≤1.5°) allowed.
+ 
+**Rules**
+- Content is a **static, clearly authentic example** of what the product produces. If the product can render real sample pages, render a real page instead of a mock.
+- Use Lucide icons or hand-drawn glyphs, **not emoji**.
+- The drawing-in animation plays once on load; reduced motion shows the finished state.
+- Do not put fake user counts or ratings anywhere near it.
+- On mobile show page + agent card stacked; hide satellite cards.
+ 
+## 17.5 Features (bento grid)
+- Eyebrow "Features" + `display-lg` headline + one-sentence subtext, centered, max width 640 px.
+- Grid: 12 columns desktop, gap 20–24 px, cards `paper-50`, 1 px `line-200`, radius 16, padding 24–32.
+- Each card = **title (`feature-title`) + one-sentence description (`body`, `ink-600`) + a live UI fragment** below.
+- Suggested tiles and fragments:
+ 
+| Tile | Size | Fragment |
+|---|---|---|
+| Agent writes and draws on your page | Large (7 cols, 2 rows) | Mini notebook page with a sketchnote, prompt chips beneath |
+| Research with a cloud browser | 5 cols | Browser card with URL bar and checklist (9.9) |
+| Scheduled AI tasks | 4 cols | Three task rows with toggles (9.11) |
+| Talk, and it takes notes | 4 cols | Voice note card with transcript (9.10) |
+| Export & share | 4 cols | PDF / PNG / ZIP chips + share link field (11.7) |
+| Everything a page needs | 8 cols | Two rows of element chips: Ink & pen, Sticky notes, Shapes & arrows, Tables, Code blocks, Equations, Link previews, Images & files — each with a Lucide icon |
+| Bring your own backend (only if truly supported) | 4 cols | Connection card with a "Connected" status dot |
+ 
+- Tiles may be reordered or removed to match real shipped features. **Never show a tile for a feature that does not exist.**
+- Fragments sit on `paper-100` inset panels (radius 12) so they read as small screens within the card. This is the one sanctioned nested-container pattern.
+- Hover: border `line-300`. No lift animation on large tiles.
+ 
+## 17.6 How it works
+- Eyebrow "How it works" + `display-lg` headline + short subtext.
+- Three columns, each: large step numeral (Instrument Serif 48, `forest-700`, or a hand-drawn numbered circle), `feature-title`, `body` description.
+- Thin connector line (`line-300`, dashed) between steps on desktop.
+- Steps: **Pick a page → Write, draw, or just ask → Share, export, automate.** Copy must reflect the real template count and real capabilities.
+ 
+## 17.7 Templates showcase
+- Eyebrow "Templates" + headline + subtext.
+- Category tabs (10.3) with real counts.
+- Below: card grid (10.2), 4 columns desktop, 2 tablet, 1–2 mobile.
+- Optional alternative: a horizontal auto-scrolling row of template cards (two rows, opposite directions). If used: 40 s per loop, pauses on hover/focus, static under reduced motion, duplicated items hidden from assistive tech with `aria-hidden`.
+- Clicking a card in the marketing page opens sign-up; label it honestly.
+ 
+## 17.8 Pricing
+- Eyebrow "Pricing" + headline + subtext.
+- Three plan cards in a row (desktop), stacked on mobile, equal height.
+- **Plan card:** `paper-50`, 1 px `line-200`, radius 16, padding 32.
+  - Plan name (`card-title`), one-line description (`body`, `ink-600`).
+  - Price: Instrument Serif 48 + unit in Inter 14 `ink-600` ("/ month").
+  - Feature list: Lucide `check` icon (`forest-700`, 16 px) + Inter 14, row gap 12.
+  - CTA button at the bottom: secondary for non-featured plans, primary for the featured plan.
+- **Featured plan:** 2 px `forest-700` border, "Best value" badge (11.6), optional "save N%" line **only if the number is calculated from real prices**.
+- All prices, limits, and plan names come from the real billing configuration. Do not hard-code figures from the reference.
+ 
+## 17.9 FAQ
+- Eyebrow "FAQ" + headline "Questions".
+- Single column, max width 760 px, accordion (11.8).
+- Recommended questions: what counts as an AI generation, when limits reset, can I cancel anytime, what happens to notebooks on downgrade, how backend connection works (if offered). Answers must match real policy.
+ 
+## 17.10 Final CTA
+- Either a `forest-900` full-width band with `paper-50` text, or a `forest-100` panel. Use **only one** deep band on the page.
+- `display-lg` headline in Instrument Serif, one-sentence support text, one large primary button (on dark band use `paper-50` bg with `forest-900` text) and a reassurance line.
+- No images.
+ 
+## 17.11 Footer
+- `paper-100`, top border `line-200`, padding 48 / 32.
+- Left: logo + wordmark. Center: Features · Templates · Pricing · FAQ · Sign in. Right: copyright with the current year.
+- Inter 13, `ink-600`, hover `ink-900`. No newsletter box or social icon clutter unless the product has those.
+ 
+---
+ 
+# 18. Sign-in and sign-up screens (NEW)
+ 
+- Centered `paper-50` card on `paper-100`, max width 400, padding 32, radius 16, `line-200` border, `shadow-paper`.
+- Logo and `section-title` heading ("Sign in" / "Create your account").
+- Fields per component specs; primary button full width.
+- Secondary text link to the opposite screen (Inter 13, `forest-700`, underline on hover).
+- Inline error text below the relevant field in `danger-600`.
+- No hero imagery, no testimonials.
+- Optional quiet side panel at ≥1024 px showing a faint real notebook page; omit if it adds noise.
+ 
+---
+ 
+# 19. Empty, loading, error, and success states (NEW)
+ 
+| State | Pattern |
+|---|---|
+| Empty shelf | Instrument Serif `display-md` heading, one supporting sentence, primary "Create notebook", and a faint hand-drawn notebook outline in `line-300`. |
+| Empty page | Blank page with a Caveat hint ("Write, draw, or ask the agent…") in `ink-400`, vanishing on first input. |
+| Loading | Skeleton blocks in `line-200` → `paper-100` shimmer (disabled under reduced motion); never spinners over full pages. |
+| Agent working | Checklist (9.4) with active step. |
+| Error | Inline message with `danger-600` icon, plain explanation, retry action. |
+| Success | Small `success-700` check with short text; auto-dismiss toast after 4 s, 320 px max width, bottom center. |
+| Limit reached | Neutral explanation of the real limit, with the real upgrade action. Never shame the user. |
+ 
+---
+ 
+# 20. Voice, tone, and copy (NEW)
+ 
+- Direct, calm, specific. Say what the product does, not how magical it is.
+- Headlines ≤ 10 words. Supporting text ≤ 2 sentences.
+- Buttons are verbs: "Start writing", "Create notebook", "Share", "Export PDF".
+- Avoid hype words: "revolutionary", "supercharge", "10x", "magic".
+- Avoid claiming accuracy, speed, or user counts unless measured and sourced.
+- Agent messages use plain first-person ("I added three key points").
+- Error text says what happened and what to do next.
+ 
+---
+ 
+# 21. Data realism rules (NEW)
+ 
+- Landing preview content may be a curated example, but must be labeled or obviously illustrative if it does not come from real product output.
+- In-app screens use only the signed-in user's real data.
+- Real values required for: user name, notebook titles, page counts, timestamps, save state, agent steps, schedules, run history, sources, plan names, prices, usage limits.
+- If data is missing, show an empty state — never a plausible fake.
+ 
+---
+ 
+# 22. Page-level QA checklist for the landing page (NEW)
+ 
+- Does the hero show the real product concept within the first viewport?
+- Is the primary CTA visible without scrolling on desktop and mobile?
+- Is deep forest used in only one band?
+- Is orange limited to agent markers, badges, and small emphasis?
+- Are all feature tiles backed by real shipped features?
+- Are pricing numbers pulled from real configuration?
+- Is Caveat limited to notebook content?
+- Is there any emoji used as an icon?
+- Does every anchor link scroll correctly and move focus sensibly?
+- Do accordions, tabs, and toggles work by keyboard?
+- Do auto-scrolling elements pause and respect reduced motion?
+ 
+---
+ 
+# 23. File and component map (suggested) (NEW)
+ 
+```
+components/
+  landing/
+    LandingNav.tsx
+    Hero.tsx
+    HeroPreview.tsx        // notebook page + agent panel + satellite cards
+    FeatureBento.tsx
+    HowItWorks.tsx
+    TemplatesShowcase.tsx
+    Pricing.tsx
+    Faq.tsx
+    FinalCta.tsx
+    LandingFooter.tsx
+  ui/
+    Button.tsx
+    Badge.tsx
+    Tabs.tsx
+    Accordion.tsx
+    Switch.tsx
+    Chip.tsx
+  agent/
+    AgentPanel.tsx
+    StepChecklist.tsx
+    BrowserCard.tsx
+    VoiceNoteCard.tsx
+    ScheduledTaskRow.tsx
+  notebook/
+    EditorTopBar.tsx
+    PageTabs.tsx
+    PageCanvas.tsx
+    ElementToolbar.tsx
+```
+ 
+Reuse existing components where they already match this document. Do not rename or move working files without need.
+ 
+---
+ 
+# 24. Final quality gate
+ 
+- Does it look recognizably like Inkfolio rather than the reference?
 - Is the notebook or user content the visual priority?
-- Are the approved colors used with the correct hierarchy?
-- Are fonts assigned according to their defined roles?
-- Are font size, weight, line height, and letter spacing consistent?
-- Are spacing, borders, radii, and shadows consistent?
-- Does every visible control have a truthful behavior?
-- Are loading, empty, error, and success states handled?
-- Does the layout work at desktop, tablet, and mobile sizes?
+- Are approved colors used with the correct hierarchy?
+- Are fonts assigned per their roles?
+- Are spacing, borders, radii, shadows consistent?
+- Does every visible control have truthful behavior?
+- Are loading, empty, error, success states handled?
+- Does it work at desktop, tablet, mobile?
 - Has unrelated functionality been left untouched?
-- Does the UI avoid every anti-pattern in Section 15?
-
+- Does it avoid every anti-pattern in Section 15?
+ 
 If any answer is no, the screen is not finished.
-
-**Inkfolio design standard:** A warm paper-first workspace, a disciplined forest-green identity, editorial typography, expressive notebook content, and a contextual AI agent. Every detail must feel intentional. The goal is not to make a generic interface look modern; it is to make a distinctive notebook product feel real.
+ 
+---
+ 
+# 25. Reference conflicts and resolutions (NEW)
+ 
+| Reference behavior | Conflict with Inkfolio | Resolution |
+|---|---|---|
+| Emoji used on template tiles and diagram nodes | Section 15 forbids emoji as icons | Template cards use drawn page-structure previews; diagram nodes use hand-drawn glyphs or Lucide icons. Emoji allowed only when typed by the user or agent as page content. |
+| Sample copy, prices, limits, plan names | Fake data rule | Pull from real configuration; use neutral placeholders in code marked as mock. |
+| "Online" agent status | Must be truthful | Show only when the agent connection is actually healthy; otherwise "Offline" or "Reconnecting". |
+| Scrolling duplicated template rows | Accessibility | Optional; must pause, respect reduced motion, hide duplicates from assistive tech. |
+| "Bring your own backend" tile | Only valid if shipped | Include only when the capability exists. |
+| Reference brand name and logo | Different brand | Use Inkfolio name and mark everywhere. |
+| Exact colors and fonts of the reference | Not measured | Inkfolio tokens in Section 2 and 3 are authoritative. |
+ 
+**Inkfolio design standard:** a warm paper-first workspace, a disciplined forest-green identity, editorial typography, expressive notebook content, and a contextual agent that works visibly and honestly alongside the user.
+ 

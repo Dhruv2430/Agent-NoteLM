@@ -1,18 +1,24 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BookOpen, Pin, Plus, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  findPageTemplate,
+  getTemplateCategoryLabel,
+} from "@/lib/notebooks/catalog";
+import type { SerializedNotebook } from "@/lib/notebooks/queries";
+import { CreateNotebookDialog } from "@/components/notebook-shelf/create-notebook-dialog";
+import {
   CreateNotebookPlaceholderCard,
   NotebookCard,
 } from "@/components/notebook-shelf/notebook-card";
-import type { NotebookItem } from "@/components/notebook-shelf/notebook-data";
 import {
   AccountSectionDialog,
-  CreateNotebookDialog,
-  NotebookPreviewDialog,
+  DeleteNotebookDialog,
+  RenameNotebookDialog,
 } from "@/components/notebook-shelf/shelf-dialogs";
 import {
   ShelfHeader,
@@ -22,19 +28,37 @@ import {
 
 interface NotebookShelfProps {
   user: ShelfUser;
-  notebooks?: NotebookItem[];
+  initialNotebooks?: SerializedNotebook[];
 }
 
 type ShelfFilter = "all" | "pinned";
 
-export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
+const EMPTY_NOTEBOOKS: SerializedNotebook[] = [];
+
+export function NotebookShelf({
+  user,
+  initialNotebooks = EMPTY_NOTEBOOKS,
+}: NotebookShelfProps) {
+  const router = useRouter();
+  const [notebooks, setNotebooks] =
+    useState<SerializedNotebook[]>(initialNotebooks);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<ShelfFilter>("all");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [accountSection, setAccountSection] =
     useState<AccountDialogSection | null>(null);
-  const [selectedNotebook, setSelectedNotebook] =
-    useState<NotebookItem | null>(null);
+  const [notebookToRename, setNotebookToRename] =
+    useState<SerializedNotebook | null>(null);
+  const [notebookToDelete, setNotebookToDelete] =
+    useState<SerializedNotebook | null>(null);
+
+  const initialKey = initialNotebooks
+    .map((n) => `${n.id}:${n.title}:${n.updatedAt}`)
+    .join("|");
+  useEffect(() => {
+    setNotebooks(initialNotebooks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialKey]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const hasNotebooks = notebooks.length > 0;
@@ -45,12 +69,42 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
         return false;
       }
       if (!normalizedQuery) return true;
+      const templateName = findPageTemplate(
+        notebook.defaultTemplate
+      ).name.toLowerCase();
+      const categoryLabel = getTemplateCategoryLabel(
+        notebook.templateCategory
+      ).toLowerCase();
       return (
         notebook.title.toLowerCase().includes(normalizedQuery) ||
-        (notebook.category?.toLowerCase().includes(normalizedQuery) ?? false)
+        templateName.includes(normalizedQuery) ||
+        categoryLabel.includes(normalizedQuery)
       );
     });
   }, [notebooks, activeFilter, normalizedQuery]);
+
+  function handleNotebookCreated(created: SerializedNotebook) {
+    setNotebooks((prev) => [created, ...prev]);
+    setActiveFilter("all");
+    setSearchQuery("");
+    router.push(`/notebooks/${created.id}`);
+  }
+
+  function handleOpenNotebook(notebook: SerializedNotebook) {
+    router.push(`/notebooks/${notebook.id}`);
+  }
+
+  function handleNotebookRenamed(updated: SerializedNotebook) {
+    setNotebooks((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item))
+    );
+    router.refresh();
+  }
+
+  function handleNotebookDeleted(deletedId: string) {
+    setNotebooks((prev) => prev.filter((item) => item.id !== deletedId));
+    router.refresh();
+  }
 
   return (
     <div className="min-h-screen bg-[#F7F4EC] text-[#252923]">
@@ -71,7 +125,7 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
             </h1>
             <p className="text-sm leading-[1.55] text-[#62675F]">
               {hasNotebooks
-                ? "Pick up where you left off or start a new notebook."
+                ? "Pick up where you left off or add a new notebook."
                 : "Start your first notebook to capture notes, sketches, and research."}
             </p>
           </div>
@@ -95,7 +149,7 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
                 )}
               >
                 <BookOpen className="size-3.5" />
-                <span>All notebooks</span>
+                <span>All notebooks ({notebooks.length})</span>
               </button>
               <button
                 type="button"
@@ -141,7 +195,7 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
                     className="h-10 gap-2 rounded-lg bg-[#23483D] px-4 text-sm font-semibold text-[#FFFEFA] hover:bg-[#172F29]"
                   >
                     <Plus className="size-4" />
-                    <span>Create Notebook</span>
+                    <span>Add New Notebook</span>
                   </Button>
                   <Button
                     type="button"
@@ -154,7 +208,7 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
                 </div>
               </div>
             ) : (
-              /* New User Empty State: Placeholder Card + Editorial Invitation (no placeholder notebooks) */
+              /* New User Empty State: Placeholder Card + Editorial Invitation */
               <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-12 md:gap-10">
                 <div className="md:col-span-5 lg:col-span-4 xl:col-span-3">
                   <CreateNotebookPlaceholderCard
@@ -182,7 +236,7 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
                       className="h-11 gap-2 rounded-lg bg-[#23483D] px-5 text-sm font-semibold text-[#FFFEFA] transition-colors duration-[140ms] hover:bg-[#172F29] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23483D]"
                     >
                       <Plus className="size-4 stroke-[2]" />
-                      <span>Create your first notebook</span>
+                      <span>Add New Notebook</span>
                     </Button>
                   </div>
                 </div>
@@ -213,7 +267,7 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {!normalizedQuery && (
+              {!normalizedQuery && activeFilter === "all" && (
                 <CreateNotebookPlaceholderCard
                   onClick={() => setCreateDialogOpen(true)}
                 />
@@ -222,7 +276,9 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
                 <NotebookCard
                   key={notebook.id}
                   notebook={notebook}
-                  onSelect={setSelectedNotebook}
+                  onSelect={handleOpenNotebook}
+                  onRename={setNotebookToRename}
+                  onDelete={setNotebookToDelete}
                 />
               ))}
             </div>
@@ -233,6 +289,7 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
       <CreateNotebookDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
+        onCreated={handleNotebookCreated}
       />
 
       <AccountSectionDialog
@@ -243,11 +300,20 @@ export function NotebookShelf({ user, notebooks = [] }: NotebookShelfProps) {
         }}
       />
 
-      <NotebookPreviewDialog
-        notebook={selectedNotebook}
+      <RenameNotebookDialog
+        notebook={notebookToRename}
         onOpenChange={(open) => {
-          if (!open) setSelectedNotebook(null);
+          if (!open) setNotebookToRename(null);
         }}
+        onRenamed={handleNotebookRenamed}
+      />
+
+      <DeleteNotebookDialog
+        notebook={notebookToDelete}
+        onOpenChange={(open) => {
+          if (!open) setNotebookToDelete(null);
+        }}
+        onDeleted={handleNotebookDeleted}
       />
     </div>
   );

@@ -52,7 +52,10 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${instrumentSerif.variable} ${caveat.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#F7F4EC] text-[#252923] antialiased selection:bg-[#DCE8E1] selection:text-[#172F29]">
+      <body
+        suppressHydrationWarning
+        className="min-h-screen bg-[#F7F4EC] text-[#252923] antialiased selection:bg-[#DCE8E1] selection:text-[#172F29]"
+      >
         {children}
       </body>
     </html>

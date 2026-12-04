@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { InkfolioLogo } from "@/components/notebook-shelf/inkfolio-logo";
 import { NotebookShelf } from "@/components/notebook-shelf/notebook-shelf";
 import { getCurrentUser } from "@/lib/auth/session";
+import { listUserNotebooks } from "@/lib/notebooks/queries";
 
 export default async function HomePage() {
   const user = await getCurrentUser();
 
   if (user) {
+    const notebooks = await listUserNotebooks(user.id);
     return (
       <NotebookShelf
         user={{
@@ -18,6 +20,7 @@ export default async function HomePage() {
           email: user.email,
           image: user.image,
         }}
+        initialNotebooks={notebooks}
       />
     );
   }
