@@ -307,10 +307,10 @@ export function createTableElement(params: {
     params.rows && params.rows.length > 0
       ? params.rows
       : [
-        ["Topic", "Notes", "Status"],
-        ["", "", ""],
-        ["", "", ""],
-      ];
+          ["Topic", "Notes", "Status"],
+          ["", "", ""],
+          ["", "", ""],
+        ];
   const colCount = Math.max(1, rows[0]?.length ?? 3);
   const width =
     params.width ?? Math.min(params.pageWidth - 80, Math.max(320, colCount * 150));
@@ -430,9 +430,9 @@ export function createListElement(params: {
     params.items && params.items.length > 0
       ? params.items
       : [
-        { id: generateElementId(), text: "First item", checked: false },
-        { id: generateElementId(), text: "Second item", checked: false },
-      ];
+          { id: generateElementId(), text: "First item", checked: false },
+          { id: generateElementId(), text: "Second item", checked: false },
+        ];
   const width = params.width ?? Math.min(params.pageWidth - 80, 480);
   const charsPerLine = Math.max(20, Math.floor((width - 80) / 7.4));
   let estimatedItemsHeight = 0;
@@ -566,9 +566,9 @@ export function findFreePosition(params: {
   const effectiveOccupied: BoxRect[] =
     template === "brainstorm"
       ? [
-        ...occupied,
-        { x: 268, y: 430, width: 258, height: 210 },
-      ]
+          ...occupied,
+          { x: 268, y: 430, width: 258, height: 210 },
+        ]
       : occupied;
 
   const baseMarginX = spec?.marginX ?? PAGE_MARGIN_X;
@@ -817,288 +817,238 @@ export function markdownToCanvasElements(params: {
     let i = 0;
 
     while (i < lines.length) {
-      const rawLine = lines[i];
-      const trimmed = rawLine.trim();
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
 
-      if (!trimmed) {
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    // 1. Fenced code block
+    const fenceMatch = trimmed.match(/^```([a-zA-Z0-9_+-]*)/);
+    if (fenceMatch) {
+      const lang = fenceMatch[1] || "typescript";
+      i += 1;
+      const codeLines: string[] = [];
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
         i += 1;
-        continue;
       }
-
-      // 1. Fenced code block
-      const fenceMatch = trimmed.match(/^```([a-zA-Z0-9_+-]*)/);
-      if (fenceMatch) {
-        const lang = fenceMatch[1] || "typescript";
+      if (i < lines.length && lines[i].trim().startsWith("```")) {
         i += 1;
-        const codeLines: string[] = [];
-        while (i < lines.length && !lines[i].trim().startsWith("```")) {
-          codeLines.push(lines[i]);
+      }
+      const geom = resolveZoneGeometry("code", 560);
+      elements.push(
+        createCodeElement({
+          pageId: params.pageId,
+          zIndex: z++,
+          pageWidth: params.pageWidth,
+          x: geom.x,
+          y: geom.y,
+          width: geom.width,
+          language: lang.toLowerCase(),
+          code: codeLines.join("\n"),
+        })
+      );
+      continue;
+    }
+
+    // 2. Display math block ($$...$$ or \[...\])
+    if (trimmed.startsWith("$$") || trimmed.startsWith("\\[")) {
+      const isBracket = trimmed.startsWith("\\[");
+      const endDelim = isBracket ? "\\]" : "$$";
+      const singleLine =
+        trimmed.length > 4 &&
+        trimmed.endsWith(endDelim) &&
+        trimmed.indexOf(endDelim, 2) === trimmed.length - endDelim.length;
+
+      let latex = "";
+      if (singleLine) {
+        latex = trimmed.slice(2, -2).trim();
+        i += 1;
+      } else {
+        const mathLines: string[] = [trimmed.slice(2)];
+        i += 1;
+        while (i < lines.length && !lines[i].trim().includes(endDelim)) {
+          mathLines.push(lines[i]);
           i += 1;
         }
-        if (i < lines.length && lines[i].trim().startsWith("```")) {
+        if (i < lines.length) {
+          mathLines.push(lines[i].trim().replace(endDelim, ""));
           i += 1;
         }
-        const geom = resolveZoneGeometry("code", 560);
+        latex = mathLines.join("\n").trim();
+      }
+      if (latex) {
+        const geom = resolveZoneGeometry("equation", 460);
         elements.push(
-          createCodeElement({
+          createEquationElement({
             pageId: params.pageId,
             zIndex: z++,
             pageWidth: params.pageWidth,
             x: geom.x,
             y: geom.y,
             width: geom.width,
-            language: lang.toLowerCase(),
-            code: codeLines.join("\n"),
+            latex,
           })
         );
-        continue;
       }
+      continue;
+    }
 
-      // 2. Display math block ($$...$$ or \[...\])
-      if (trimmed.startsWith("$$") || trimmed.startsWith("\\[")) {
-        const isBracket = trimmed.startsWith("\\[");
-        const endDelim = isBracket ? "\\]" : "$$";
-        const singleLine =
-          trimmed.length > 4 &&
-          trimmed.endsWith(endDelim) &&
-          trimmed.indexOf(endDelim, 2) === trimmed.length - endDelim.length;
+    // 3. Markdown Table
+    if (
+      trimmed.includes("|") &&
+      i + 1 < lines.length &&
+      parseTableSeparatorRow(lines[i + 1])
+    ) {
+      const header = parseTableRow(lines[i]);
+      const rows: string[][] = [header];
+      i += 2; // skip header + separator
+      while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
+        const row = parseTableRow(lines[i]);
+        while (row.length < header.length) row.push("");
+        rows.push(row.slice(0, header.length));
+        i += 1;
+      }
+      const geom = resolveZoneGeometry(
+        "table",
+        Math.max(360, header.length * 145)
+      );
+      elements.push(
+        createTableElement({
+          pageId: params.pageId,
+          zIndex: z++,
+          pageWidth: params.pageWidth,
+          x: geom.x,
+          y: geom.y,
+          width: geom.width,
+          rows,
+        })
+      );
+      continue;
+    }
 
-        let latex = "";
-        if (singleLine) {
-          latex = trimmed.slice(2, -2).trim();
-          i += 1;
+    // 4. Lists (checklist, bullet, numbered)
+    const checklistMatch = trimmed.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/);
+    const bulletMatch = trimmed.match(/^[-*+]\s+(.*)$/);
+    const numberedMatch = trimmed.match(/^\d+[.)]\s+(.*)$/);
+
+    if (checklistMatch || bulletMatch || numberedMatch) {
+      const listType: ListKind = checklistMatch
+        ? "checklist"
+        : numberedMatch
+          ? "numbered"
+          : "bullet";
+      const items: ListItemData[] = [];
+
+      while (i < lines.length) {
+        const cur = lines[i].trim();
+        const cMatch = cur.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/);
+        const bMatch = cur.match(/^[-*+]\s+(.*)$/);
+        const nMatch = cur.match(/^\d+[.)]\s+(.*)$/);
+
+        if (listType === "checklist" && cMatch) {
+          items.push({
+            id: generateElementId(),
+            text: stripInlineMarkdown(cMatch[2]),
+            checked: cMatch[1].toLowerCase() === "x",
+          });
+        } else if (listType === "bullet" && bMatch && !cMatch) {
+          items.push({
+            id: generateElementId(),
+            text: stripInlineMarkdown(bMatch[1]),
+          });
+        } else if (listType === "numbered" && nMatch) {
+          items.push({
+            id: generateElementId(),
+            text: stripInlineMarkdown(nMatch[1]),
+          });
         } else {
-          const mathLines: string[] = [trimmed.slice(2)];
-          i += 1;
-          while (i < lines.length && !lines[i].trim().includes(endDelim)) {
-            mathLines.push(lines[i]);
-            i += 1;
-          }
-          if (i < lines.length) {
-            mathLines.push(lines[i].trim().replace(endDelim, ""));
-            i += 1;
-          }
-          latex = mathLines.join("\n").trim();
+          break;
         }
-        if (latex) {
-          const geom = resolveZoneGeometry("equation", 460);
-          elements.push(
-            createEquationElement({
-              pageId: params.pageId,
-              zIndex: z++,
-              pageWidth: params.pageWidth,
-              x: geom.x,
-              y: geom.y,
-              width: geom.width,
-              latex,
-            })
-          );
-        }
-        continue;
+        i += 1;
       }
 
-      // 3. Markdown Table
-      if (
-        trimmed.includes("|") &&
-        i + 1 < lines.length &&
-        parseTableSeparatorRow(lines[i + 1])
-      ) {
-        const header = parseTableRow(lines[i]);
-        const rows: string[][] = [header];
-        i += 2; // skip header + separator
-        while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
-          const row = parseTableRow(lines[i]);
-          while (row.length < header.length) row.push("");
-          rows.push(row.slice(0, header.length));
-          i += 1;
-        }
-        const geom = resolveZoneGeometry(
-          "table",
-          Math.max(360, header.length * 145)
-        );
-        elements.push(
-          createTableElement({
-            pageId: params.pageId,
-            zIndex: z++,
-            pageWidth: params.pageWidth,
-            x: geom.x,
-            y: geom.y,
-            width: geom.width,
-            rows,
-          })
-        );
-        continue;
-      }
-
-      // 4. Lists (checklist, bullet, numbered)
-      const checklistMatch = trimmed.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/);
-      const bulletMatch = trimmed.match(/^[-*+]\s+(.*)$/);
-      const numberedMatch = trimmed.match(/^\d+[.)]\s+(.*)$/);
-
-      if (checklistMatch || bulletMatch || numberedMatch) {
-        const listType: ListKind = checklistMatch
-          ? "checklist"
-          : numberedMatch
-            ? "numbered"
-            : "bullet";
-        const items: ListItemData[] = [];
-
-        while (i < lines.length) {
-          const cur = lines[i].trim();
-          const cMatch = cur.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/);
-          const bMatch = cur.match(/^[-*+]\s+(.*)$/);
-          const nMatch = cur.match(/^\d+[.)]\s+(.*)$/);
-
-          if (listType === "checklist" && cMatch) {
-            items.push({
-              id: generateElementId(),
-              text: stripInlineMarkdown(cMatch[2]),
-              checked: cMatch[1].toLowerCase() === "x",
-            });
-          } else if (listType === "bullet" && bMatch && !cMatch) {
-            items.push({
-              id: generateElementId(),
-              text: stripInlineMarkdown(bMatch[1]),
-            });
-          } else if (listType === "numbered" && nMatch) {
-            items.push({
-              id: generateElementId(),
-              text: stripInlineMarkdown(nMatch[1]),
-            });
-          } else {
-            break;
-          }
-          i += 1;
-        }
-
-        if (items.length > 0) {
-          if (isLined) {
-            // On lined paper, render list lines as lined text so every line sits cleanly above a ruled line
-            const formatted = items
-              .map((it, idx) =>
-                listType === "numbered"
-                  ? `${idx + 1}. ${it.text}`
-                  : listType === "checklist"
-                    ? `${it.checked ? "[x]" : "[ ]"} ${it.text}`
-                    : `• ${it.text}`
-              )
-              .join("\n");
-            elements.push(
-              createTextElement({
-                pageId: params.pageId,
-                x: spec.marginX,
-                y: spec.startY,
-                zIndex: z++,
-                pageWidth: params.pageWidth,
-                pageHeight: params.pageHeight,
-                width: defaultContentWidth,
-                height: estimateTextElementHeight(
-                  formatted,
-                  defaultContentWidth,
-                  15,
-                  LINED_STEP_PX
-                ),
-                text: formatted,
-                fontSize: 15,
-                fontWeight: "normal",
-                lineHeight: LINED_STEP_PX,
-              })
-            );
-          } else {
-            const geom = resolveZoneGeometry("list", 520);
-            elements.push(
-              createListElement({
-                pageId: params.pageId,
-                listType,
-                zIndex: z++,
-                pageWidth: params.pageWidth,
-                x: geom.x,
-                y: geom.y,
-                width: geom.width,
-                items,
-              })
-            );
-          }
-        }
-        continue;
-      }
-
-      // 5. Headings (# / ## / ###)
-      const headingMatch = trimmed.match(/^(#{1,3})\s+(.*)$/);
-      if (headingMatch) {
-        const level = headingMatch[1].length;
-        const headingText = stripInlineMarkdown(headingMatch[2]);
-        currentSectionHeading = headingText;
-
-        // On structured templates, avoid duplicating a heading that merely echoes the template's printed zone label
-        const matchedZone = matchTemplateZone(spec, headingText, "text");
-        const echoesPrintedZone =
-          matchedZone &&
-          headingText.toLowerCase().replace(/[^a-z0-9]/g, "") ===
-          matchedZone.label.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-        if (!echoesPrintedZone) {
-          const geom = resolveZoneGeometry("text", defaultContentWidth);
-          const fontSize = isLined
-            ? level === 1
-              ? 22
-              : 19
-            : level === 1
-              ? 26
-              : level === 2
-                ? 22
-                : 19;
-          const fontWeight = level === 1 ? "bold" : "semibold";
+      if (items.length > 0) {
+        if (isLined) {
+          // On lined paper, render list lines as lined text so every line sits cleanly above a ruled line
+          const formatted = items
+            .map((it, idx) =>
+              listType === "numbered"
+                ? `${idx + 1}. ${it.text}`
+                : listType === "checklist"
+                  ? `${it.checked ? "[x]" : "[ ]"} ${it.text}`
+                  : `• ${it.text}`
+            )
+            .join("\n");
           elements.push(
             createTextElement({
               pageId: params.pageId,
-              x: geom.x,
-              y: geom.y,
+              x: spec.marginX,
+              y: spec.startY,
               zIndex: z++,
               pageWidth: params.pageWidth,
               pageHeight: params.pageHeight,
-              width: geom.width,
+              width: defaultContentWidth,
               height: estimateTextElementHeight(
-                headingText,
-                geom.width,
-                fontSize,
-                spec.lineHeightPx
+                formatted,
+                defaultContentWidth,
+                15,
+                LINED_STEP_PX
               ),
-              text: headingText,
-              fontSize,
-              fontWeight,
-              fontFamily: "handwriting",
-              lineHeight: spec.lineHeightPx,
+              text: formatted,
+              fontSize: 15,
+              fontWeight: "normal",
+              lineHeight: LINED_STEP_PX,
+            })
+          );
+        } else {
+          const geom = resolveZoneGeometry("list", 520);
+          elements.push(
+            createListElement({
+              pageId: params.pageId,
+              listType,
+              zIndex: z++,
+              pageWidth: params.pageWidth,
+              x: geom.x,
+              y: geom.y,
+              width: geom.width,
+              items,
             })
           );
         }
-        i += 1;
-        continue;
       }
+      continue;
+    }
 
-      // 6. Paragraph / Blockquote block
-      const paraLines: string[] = [];
-      while (i < lines.length) {
-        const cur = lines[i].trim();
-        if (
-          !cur ||
-          cur.startsWith("```") ||
-          cur.startsWith("$$") ||
-          cur.startsWith("\\[") ||
-          /^#{1,3}\s+/.test(cur) ||
-          /^[-*+]\s+/.test(cur) ||
-          /^\d+[.)]\s+/.test(cur) ||
-          (cur.includes("|") && i + 1 < lines.length && parseTableSeparatorRow(lines[i + 1]))
-        ) {
-          break;
-        }
-        paraLines.push(cur.replace(/^>\s?/, ""));
-        i += 1;
-      }
+    // 5. Headings (# / ## / ###)
+    const headingMatch = trimmed.match(/^(#{1,3})\s+(.*)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const headingText = stripInlineMarkdown(headingMatch[2]);
+      currentSectionHeading = headingText;
 
-      const paragraph = stripInlineMarkdown(paraLines.join("\n"));
-      if (paragraph && !looksLikeRawDiagramJson(paragraph)) {
+      // On structured templates, avoid duplicating a heading that merely echoes the template's printed zone label
+      const matchedZone = matchTemplateZone(spec, headingText, "text");
+      const echoesPrintedZone =
+        matchedZone &&
+        headingText.toLowerCase().replace(/[^a-z0-9]/g, "") ===
+          matchedZone.label.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+      if (!echoesPrintedZone) {
         const geom = resolveZoneGeometry("text", defaultContentWidth);
+        const fontSize = isLined
+          ? level === 1
+            ? 22
+            : 19
+          : level === 1
+            ? 26
+            : level === 2
+              ? 22
+              : 19;
+        const fontWeight = level === 1 ? "bold" : "semibold";
         elements.push(
           createTextElement({
             pageId: params.pageId,
@@ -1109,19 +1059,69 @@ export function markdownToCanvasElements(params: {
             pageHeight: params.pageHeight,
             width: geom.width,
             height: estimateTextElementHeight(
-              paragraph,
+              headingText,
               geom.width,
-              19,
+              fontSize,
               spec.lineHeightPx
             ),
-            text: paragraph,
-            fontSize: 19,
-            fontWeight: "normal",
+            text: headingText,
+            fontSize,
+            fontWeight,
             fontFamily: "handwriting",
             lineHeight: spec.lineHeightPx,
           })
         );
       }
+      i += 1;
+      continue;
+    }
+
+    // 6. Paragraph / Blockquote block
+    const paraLines: string[] = [];
+    while (i < lines.length) {
+      const cur = lines[i].trim();
+      if (
+        !cur ||
+        cur.startsWith("```") ||
+        cur.startsWith("$$") ||
+        cur.startsWith("\\[") ||
+        /^#{1,3}\s+/.test(cur) ||
+        /^[-*+]\s+/.test(cur) ||
+        /^\d+[.)]\s+/.test(cur) ||
+        (cur.includes("|") && i + 1 < lines.length && parseTableSeparatorRow(lines[i + 1]))
+      ) {
+        break;
+      }
+      paraLines.push(cur.replace(/^>\s?/, ""));
+      i += 1;
+    }
+
+    const paragraph = stripInlineMarkdown(paraLines.join("\n"));
+    if (paragraph && !looksLikeRawDiagramJson(paragraph)) {
+      const geom = resolveZoneGeometry("text", defaultContentWidth);
+      elements.push(
+        createTextElement({
+          pageId: params.pageId,
+          x: geom.x,
+          y: geom.y,
+          zIndex: z++,
+          pageWidth: params.pageWidth,
+          pageHeight: params.pageHeight,
+          width: geom.width,
+          height: estimateTextElementHeight(
+            paragraph,
+            geom.width,
+            19,
+            spec.lineHeightPx
+          ),
+          text: paragraph,
+          fontSize: 19,
+          fontWeight: "normal",
+          fontFamily: "handwriting",
+          lineHeight: spec.lineHeightPx,
+        })
+      );
+    }
     }
   }
 
@@ -1680,10 +1680,10 @@ export function applyAgentWriteToolCalls(params: {
             typeof item === "string"
               ? { id: generateElementId(), text: item, checked: false }
               : {
-                id: item.id || generateElementId(),
-                text: item.text,
-                checked: Boolean(item.checked),
-              }
+                  id: item.id || generateElementId(),
+                  text: item.text,
+                  checked: Boolean(item.checked),
+                }
           );
         }
         if (inp.rows !== undefined) nextContent.rows = inp.rows;
@@ -1811,10 +1811,10 @@ export function applyAgentWriteToolCalls(params: {
             typeof it === "string"
               ? { id: generateElementId(), text: it, checked: false }
               : {
-                id: generateElementId(),
-                text: it.text,
-                checked: Boolean(it.checked),
-              }
+                  id: generateElementId(),
+                  text: it.text,
+                  checked: Boolean(it.checked),
+                }
           );
           newEl = createListElement({
             pageId: targetPage.id,
@@ -1834,9 +1834,9 @@ export function applyAgentWriteToolCalls(params: {
             inp.rows && inp.rows.length > 0
               ? inp.rows
               : [
-                ["Column 1", "Column 2"],
-                ["", ""],
-              ];
+                  ["Column 1", "Column 2"],
+                  ["", ""],
+                ];
           newEl = createTableElement({
             pageId: targetPage.id,
             zIndex: z,
