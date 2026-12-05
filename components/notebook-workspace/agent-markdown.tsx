@@ -4,6 +4,8 @@ import React, { useMemo, useState } from "react";
 import katex from "katex";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { DiagramBlock } from "@/components/notebook-workspace/diagram-block";
+import { splitContentWithDiagrams } from "@/lib/notebooks/mermaid-utils";
 import { cn } from "@/lib/utils";
 
 type BlockNode =
@@ -326,12 +328,21 @@ function KatexBlock({ latex }: { latex: string }) {
 
 export function AgentMarkdown({
   content,
+  notebookId,
+  isStreaming = false,
+  onDiagramRepaired,
   className,
 }: {
   content: string;
+  notebookId?: string;
+  isStreaming?: boolean;
+  onDiagramRepaired?: (oldCode: string, nextCode: string) => void;
   className?: string;
 }) {
-  const blocks = useMemo(() => parseMarkdownBlocks(content), [content]);
+  const segments = useMemo(
+    () => splitContentWithDiagrams(content, { isStreaming }),
+    [content, isStreaming]
+  );
 
   if (!content.trim()) return null;
 
@@ -342,113 +353,140 @@ export function AgentMarkdown({
         className
       )}
     >
-      {blocks.map((block, idx) => {
-        if (block.type === "heading") {
-          const sizeClass =
-            block.level === 1
-              ? "text-[15px] font-bold"
-              : block.level === 2
-                ? "text-[14px] font-semibold"
-                : "text-[13.5px] font-semibold";
+      {segments.map((seg, segIdx) => {
+        if (seg.type === "diagram") {
           return (
-            <h4
-              key={idx}
-              className={cn(
-                "pt-1 text-[#111827] dark:text-zinc-100",
-                sizeClass
+            <div key={`diag-${segIdx}`} className="my-2 space-y-1.5">
+              <DiagramBlock
+                compact
+                editable={false}
+                notebookId={notebookId}
+                title={seg.title}
+                mermaidCode={seg.mermaidCode}
+                isStreaming={seg.isStreaming}
+                onUpdate={(next) => {
+                  onDiagramRepaired?.(seg.mermaidCode, next.mermaidCode);
+                }}
+              />
+              {seg.explanation && (
+                <p className="text-[12px] leading-relaxed text-[#4B5563] dark:text-zinc-400">
+                  {renderInlineTokens(seg.explanation)}
+                </p>
               )}
-            >
-              {renderInlineTokens(block.text)}
-            </h4>
-          );
-        }
-
-        if (block.type === "code") {
-          return (
-            <CodeBlockSnippet
-              key={idx}
-              language={block.language}
-              code={block.code}
-            />
-          );
-        }
-
-        if (block.type === "equation") {
-          return <KatexBlock key={idx} latex={block.latex} />;
-        }
-
-        if (block.type === "table") {
-          return (
-            <div
-              key={idx}
-              className="my-2 overflow-x-auto rounded-lg border border-[#E5E7EB] bg-white dark:border-zinc-700 dark:bg-zinc-900"
-            >
-              <table className="w-full border-collapse text-left text-[12px]">
-                <tbody>
-                  {block.rows.map((row, rIdx) => (
-                    <tr
-                      key={rIdx}
-                      className={cn(
-                        rIdx === 0 &&
-                          "bg-[#F8F9FA] font-semibold text-[#111827] dark:bg-zinc-800 dark:text-zinc-100"
-                      )}
-                    >
-                      {row.map((cell, cIdx) => (
-                        <td
-                          key={cIdx}
-                          className="border-r border-b border-[#E5E7EB] px-2.5 py-1.5 last:border-r-0 dark:border-zinc-700"
-                        >
-                          {renderInlineTokens(cell)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           );
         }
 
-        if (block.type === "list") {
-          return (
-            <ul key={idx} className="space-y-1 pl-1">
-              {block.items.map((item, itemIdx) => (
-                <li key={itemIdx} className="flex items-start gap-2">
-                  {block.kind === "checklist" ? (
+        const blocks = parseMarkdownBlocks(seg.content);
+        return blocks.map((block, idx) => {
+          const blockKey = `${segIdx}-${idx}`;
+          if (block.type === "heading") {
+            const sizeClass =
+              block.level === 1
+                ? "text-[15px] font-bold"
+                : block.level === 2
+                  ? "text-[14px] font-semibold"
+                  : "text-[13.5px] font-semibold";
+            return (
+              <h4
+                key={blockKey}
+                className={cn(
+                  "pt-1 text-[#111827] dark:text-zinc-100",
+                  sizeClass
+                )}
+              >
+                {renderInlineTokens(block.text)}
+              </h4>
+            );
+          }
+
+          if (block.type === "code") {
+            return (
+              <CodeBlockSnippet
+                key={blockKey}
+                language={block.language}
+                code={block.code}
+              />
+            );
+          }
+
+          if (block.type === "equation") {
+            return <KatexBlock key={blockKey} latex={block.latex} />;
+          }
+
+          if (block.type === "table") {
+            return (
+              <div
+                key={blockKey}
+                className="my-2 overflow-x-auto rounded-lg border border-[#E5E7EB] bg-white dark:border-zinc-700 dark:bg-zinc-900"
+              >
+                <table className="w-full border-collapse text-left text-[12px]">
+                  <tbody>
+                    {block.rows.map((row, rIdx) => (
+                      <tr
+                        key={rIdx}
+                        className={cn(
+                          rIdx === 0 &&
+                            "bg-[#F8F9FA] font-semibold text-[#111827] dark:bg-zinc-800 dark:text-zinc-100"
+                        )}
+                      >
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className="border-r border-b border-[#E5E7EB] px-2.5 py-1.5 last:border-r-0 dark:border-zinc-700"
+                          >
+                            {renderInlineTokens(cell)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          }
+
+          if (block.type === "list") {
+            return (
+              <ul key={blockKey} className="space-y-1 pl-1">
+                {block.items.map((item, itemIdx) => (
+                  <li key={itemIdx} className="flex items-start gap-2">
+                    {block.kind === "checklist" ? (
+                      <span
+                        className={cn(
+                          "mt-1 inline-flex size-3.5 shrink-0 items-center justify-center rounded border text-[9px]",
+                          item.checked
+                            ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                            : "border-[#D1D5DB] bg-white dark:border-zinc-600 dark:bg-zinc-900"
+                        )}
+                      >
+                        {item.checked ? "✓" : ""}
+                      </span>
+                    ) : block.kind === "numbered" ? (
+                      <span className="w-4 shrink-0 text-right text-[12px] font-semibold text-[#6B7280] tabular-nums">
+                        {itemIdx + 1}.
+                      </span>
+                    ) : (
+                      <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#4F46E5] dark:bg-indigo-400" />
+                    )}
                     <span
                       className={cn(
-                        "mt-1 inline-flex size-3.5 shrink-0 items-center justify-center rounded border text-[9px]",
-                        item.checked
-                          ? "border-[#4F46E5] bg-[#4F46E5] text-white"
-                          : "border-[#D1D5DB] bg-white dark:border-zinc-600 dark:bg-zinc-900"
+                        "min-w-0 flex-1",
+                        block.kind === "checklist" &&
+                          item.checked &&
+                          "text-[#9CA3AF] line-through"
                       )}
                     >
-                      {item.checked ? "✓" : ""}
+                      {renderInlineTokens(item.text)}
                     </span>
-                  ) : block.kind === "numbered" ? (
-                    <span className="w-4 shrink-0 text-right text-[12px] font-semibold text-[#6B7280] tabular-nums">
-                      {itemIdx + 1}.
-                    </span>
-                  ) : (
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#4F46E5] dark:bg-indigo-400" />
-                  )}
-                  <span
-                    className={cn(
-                      "min-w-0 flex-1",
-                      block.kind === "checklist" &&
-                        item.checked &&
-                        "text-[#9CA3AF] line-through"
-                    )}
-                  >
-                    {renderInlineTokens(item.text)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          );
-        }
+                  </li>
+                ))}
+              </ul>
+            );
+          }
 
-        return <p key={idx}>{renderInlineTokens(block.text)}</p>;
+          return <p key={blockKey}>{renderInlineTokens(block.text)}</p>;
+        });
       })}
     </div>
   );

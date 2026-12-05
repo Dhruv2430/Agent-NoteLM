@@ -165,7 +165,7 @@ export function WorkspaceHeader({
                 strokeWidth={1.8}
               />
             </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>
+            <TooltipContent side="bottom" sideOffset={10}>
               Back to Notebooks
             </TooltipContent>
           </Tooltip>
@@ -189,7 +189,7 @@ export function WorkspaceHeader({
                 strokeWidth={1.8}
               />
             </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>
+            <TooltipContent side="bottom" sideOffset={10}>
               {sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
             </TooltipContent>
           </Tooltip>

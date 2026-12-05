@@ -30,6 +30,7 @@ const ALLOWED_ELEMENT_TYPES = new Set<PageElementType>([
   "code",
   "equation",
   "list",
+  "diagram",
 ]);
 
 function normalizeDimensions(raw: PageDimensions | null | undefined): WorkspacePageDimensions {

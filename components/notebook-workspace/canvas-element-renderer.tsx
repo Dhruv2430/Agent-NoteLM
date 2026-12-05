@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -23,14 +23,18 @@ import {
   StickyNote01Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
+import { DiagramBlock } from "@/components/notebook-workspace/diagram-block";
 import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 import { cn } from "@/lib/utils";
 import {
+  resolveTextFontCss,
   SHAPE_FILL_COLORS,
   SHAPE_STROKE_COLORS,
   STICKY_NOTE_COLORS,
+  TEXT_FONT_OPTIONS,
   type CanvasElement,
   type CodeElementContent,
+  type DiagramElementContent,
   type EquationElementContent,
   type FileElementContent,
   type ImageElementContent,
@@ -45,7 +49,10 @@ import {
   type TableElementContent,
   type TextElementContent,
   type TextElementStyle,
+  type TextFontFamily,
+  type WorkspacePageTemplate,
 } from "@/components/notebook-workspace/types";
+import { LINED_STEP_PX } from "@/lib/notebooks/template-layout";
 import {
   formatFileSize,
   generateElementId,
@@ -72,14 +79,60 @@ const CODE_LANGUAGES = [
   { id: "markdown", label: "Markdown" },
 ];
 
-const TEXT_SIZES = [12, 14, 15, 18, 22, 28];
+const TEXT_SIZES = [14, 16, 18, 20, 22, 26, 30];
 
 function readContent<T>(element: CanvasElement): Partial<T> {
   return (element.content ?? {}) as Partial<T>;
 }
 
+interface AutoWrapTextareaProps
+  extends Omit<
+    React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+    "value" | "onChange"
+  > {
+  value: string;
+  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
+}
+
+function AutoWrapTextarea({
+  value,
+  className,
+  ...props
+}: AutoWrapTextareaProps) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const adjust = () => {
+      el.style.height = "0px";
+      el.style.height = `${Math.max(22, el.scrollHeight)}px`;
+    };
+    adjust();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(adjust);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      className={cn(
+        "box-border block w-full max-w-full resize-none overflow-hidden bg-transparent break-words [overflow-wrap:anywhere] whitespace-pre-wrap outline-none",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
 interface CanvasElementItemProps {
+  notebookId?: string;
   element: CanvasElement;
+  pageTemplate?: WorkspacePageTemplate;
   zoom: number;
   isSelected: boolean;
   isMultiSelected: boolean;
@@ -102,7 +155,9 @@ interface CanvasElementItemProps {
 }
 
 export function CanvasElementItem({
+  notebookId,
   element,
+  pageTemplate,
   zoom,
   isSelected,
   isMultiSelected,
@@ -148,6 +203,7 @@ export function CanvasElementItem({
         if (
           element.type === "text" ||
           element.type === "sticky-note" ||
+          element.type === "shape" ||
           element.type === "equation" ||
           element.type === "code"
         ) {
@@ -156,6 +212,7 @@ export function CanvasElementItem({
       }}
       className={cn(
         "group/el absolute select-none",
+        isAgentPreview && "animate-in fade-in-0 zoom-in-95 duration-200",
         !isSelected &&
           "hover:ring-1 hover:ring-[#4F46E5]/40 dark:hover:ring-indigo-400/40"
       )}
@@ -164,11 +221,12 @@ export function CanvasElementItem({
       {showFloatingControls && (
         <div
           data-no-drag="true"
+          data-floating-controls="true"
           style={{
             transform: `scale(${invScale})`,
             transformOrigin: "bottom left",
           }}
-          className="absolute -top-10 left-0 z-40 flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-1.5 py-1 shadow-md dark:border-zinc-700 dark:bg-zinc-900"
+          className="pointer-events-auto absolute -top-10 left-0 z-40 flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-1.5 py-1 shadow-md dark:border-zinc-700 dark:bg-zinc-900"
           onPointerDown={(e) => e.stopPropagation()}
         >
           {element.type === "text" && (
@@ -238,6 +296,7 @@ export function CanvasElementItem({
         {element.type === "text" && (
           <TextElementBody
             element={element}
+            pageTemplate={pageTemplate}
             isEditing={isEditing}
             onStartEdit={onStartEdit}
             onEndEdit={onEndEdit}
@@ -253,7 +312,14 @@ export function CanvasElementItem({
             onUpdateElement={onUpdateElement}
           />
         )}
-        {element.type === "shape" && <ShapeBody element={element} />}
+        {element.type === "shape" && (
+          <ShapeBody
+            element={element}
+            isEditing={isEditing}
+            onEndEdit={onEndEdit}
+            onUpdateElement={onUpdateElement}
+          />
+        )}
         {element.type === "stroke" && <StrokeBody element={element} />}
         {element.type === "image" && <ImageBody element={element} />}
         {element.type === "file" && <FileAttachmentBody element={element} />}
@@ -280,6 +346,13 @@ export function CanvasElementItem({
         )}
         {element.type === "list" && (
           <ListBody element={element} onUpdateElement={onUpdateElement} />
+        )}
+        {element.type === "diagram" && (
+          <DiagramElementBody
+            notebookId={notebookId}
+            element={element}
+            onUpdateElement={onUpdateElement}
+          />
         )}
       </div>
 
@@ -325,11 +398,30 @@ function TextElementControls({
   onUpdateElement: CanvasElementItemProps["onUpdateElement"];
 }) {
   const style = (element.style ?? {}) as TextElementStyle;
-  const fontSize = style.fontSize ?? 15;
+  const fontSize = style.fontSize ?? 19;
   const fontWeight = style.fontWeight ?? "normal";
+  const fontFamily: TextFontFamily = style.fontFamily ?? "handwriting";
 
   return (
     <div className="flex items-center gap-1">
+      <select
+        aria-label="Text font"
+        value={fontFamily}
+        onChange={(e) => {
+          const nextFont = e.target.value as TextFontFamily;
+          onUpdateElement(element.id, (el) => ({
+            ...el,
+            style: { ...el.style, fontFamily: nextFont },
+          }));
+        }}
+        className="h-6 rounded border border-[#E5E7EB] bg-[#F8F9FA] px-1.5 text-[11px] font-medium text-[#111827] outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+      >
+        {TEXT_FONT_OPTIONS.map((opt) => (
+          <option key={opt.id} value={opt.id}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
       <select
         aria-label="Font size"
         value={fontSize}
@@ -371,12 +463,14 @@ function TextElementControls({
 
 function TextElementBody({
   element,
+  pageTemplate,
   isEditing,
   onStartEdit,
   onEndEdit,
   onUpdateElement,
 }: {
   element: CanvasElement;
+  pageTemplate?: WorkspacePageTemplate;
   isEditing: boolean;
   onStartEdit: () => void;
   onEndEdit: () => void;
@@ -386,8 +480,17 @@ function TextElementBody({
   const content = readContent<TextElementContent>(element);
   const style = (element.style ?? {}) as TextElementStyle;
   const text = typeof content.text === "string" ? content.text : "";
-  const fontSize = style.fontSize ?? 15;
+  const fontSize = style.fontSize ?? 19;
   const fontWeight = style.fontWeight ?? "normal";
+  const fontFamily = resolveTextFontCss(style.fontFamily ?? "handwriting");
+  const inkColor = typeof style.color === "string" ? style.color : undefined;
+  const isLinedAligned =
+    pageTemplate === "lined" || style.lineHeight === LINED_STEP_PX;
+  const effectiveLineHeight = isLinedAligned
+    ? `${LINED_STEP_PX}px`
+    : (style.fontFamily ?? "handwriting") === "handwriting"
+      ? 1.35
+      : 1.5;
 
   useEffect(() => {
     if (isEditing && textareaRef.current) {
@@ -398,7 +501,13 @@ function TextElementBody({
   }, [isEditing]);
 
   function autoExpandHeight(el: HTMLTextAreaElement) {
-    const needed = Math.max(40, el.scrollHeight + 8);
+    const rawNeeded = Math.max(40, el.scrollHeight + 4);
+    const needed = isLinedAligned
+      ? Math.max(
+          LINED_STEP_PX,
+          Math.ceil(rawNeeded / LINED_STEP_PX) * LINED_STEP_PX
+        )
+      : Math.max(40, el.scrollHeight + 8);
     if (Math.abs(needed - element.height) > 2) {
       onUpdateElement(
         element.id,
@@ -445,9 +554,15 @@ function TextElementBody({
             onEndEdit();
           }
         }}
-        style={{ fontSize: `${fontSize}px`, lineHeight: 1.5 }}
+        style={{
+          fontSize: `${fontSize}px`,
+          lineHeight: effectiveLineHeight,
+          fontFamily,
+          ...(inkColor ? { color: inkColor } : {}),
+        }}
         className={cn(
-          "h-full w-full resize-none overflow-hidden rounded bg-transparent p-1.5 text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500",
+          "box-border h-full w-full max-w-full resize-none overflow-hidden rounded bg-transparent text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500",
+          isLinedAligned ? "px-1.5 pt-1 pb-0" : "p-1.5",
           weightClass
         )}
       />
@@ -459,9 +574,15 @@ function TextElementBody({
       onClick={(e) => {
         if (e.detail === 2) onStartEdit();
       }}
-      style={{ fontSize: `${fontSize}px`, lineHeight: 1.5 }}
+      style={{
+        fontSize: `${fontSize}px`,
+        lineHeight: effectiveLineHeight,
+        fontFamily,
+        ...(inkColor ? { color: inkColor } : {}),
+      }}
       className={cn(
-        "h-full w-full cursor-move overflow-hidden rounded p-1.5 whitespace-pre-wrap break-words text-[#111827] dark:text-zinc-100",
+        "box-border h-full w-full max-w-full cursor-move overflow-hidden rounded whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[#111827] dark:text-zinc-100",
+        isLinedAligned ? "px-1.5 pt-1 pb-0" : "p-1.5",
         weightClass,
         !text && "text-[#9CA3AF] italic dark:text-zinc-500"
       )}
@@ -526,6 +647,7 @@ function StickyNoteBody({
   const content = readContent<StickyNoteElementContent>(element);
   const style = (element.style ?? {}) as StickyNoteElementStyle;
   const colorId: StickyColorId = style.color ?? "yellow";
+  const stickyFontCss = resolveTextFontCss(style.fontFamily ?? "handwriting");
   const palette =
     STICKY_NOTE_COLORS.find((c) => c.id === colorId) ?? STICKY_NOTE_COLORS[0];
   const text = typeof content.text === "string" ? content.text : "";
@@ -538,6 +660,7 @@ function StickyNoteBody({
 
   return (
     <div
+      style={{ fontFamily: stickyFontCss }}
       className={cn(
         "flex h-full w-full flex-col rounded-xl border p-3.5 shadow-[0_6px_18px_rgba(0,0,0,0.08)] transition-colors",
         palette.lightBg,
@@ -575,7 +698,7 @@ function StickyNoteBody({
               onEndEdit();
             }
           }}
-          className="min-h-0 flex-1 resize-none bg-transparent text-[13.5px] leading-relaxed font-medium placeholder:opacity-50 focus:outline-none"
+          className="min-h-0 flex-1 resize-none bg-transparent text-[16px] leading-snug font-medium placeholder:opacity-50 focus:outline-none"
         />
       ) : (
         <div
@@ -583,7 +706,7 @@ function StickyNoteBody({
             if (e.detail === 2) onStartEdit();
           }}
           className={cn(
-            "min-h-0 flex-1 cursor-move overflow-y-auto text-[13.5px] leading-relaxed font-medium whitespace-pre-wrap break-words",
+            "min-h-0 flex-1 cursor-move overflow-y-auto text-[16px] leading-snug font-medium whitespace-pre-wrap break-words",
             !text && "italic opacity-55"
           )}
         >
@@ -689,13 +812,28 @@ function ShapeStyleControls({
   );
 }
 
-function ShapeBody({ element }: { element: CanvasElement }) {
+function ShapeBody({
+  element,
+  isEditing,
+  onEndEdit,
+  onUpdateElement,
+}: {
+  element: CanvasElement;
+  isEditing: boolean;
+  onEndEdit: () => void;
+  onUpdateElement: CanvasElementItemProps["onUpdateElement"];
+}) {
   const content = readContent<ShapeElementContent>(element);
   const style = (element.style ?? {}) as ShapeElementStyle;
   const shapeType = content.shapeType ?? "rectangle";
   const strokeColor = style.strokeColor ?? "#111827";
   const fillColor = style.fillColor ?? "transparent";
   const strokeWidth = style.strokeWidth ?? 2;
+  const label = typeof content.label === "string" ? content.label : "";
+  const sublabel = typeof content.sublabel === "string" ? content.sublabel : "";
+  const labelColor = style.labelColor ?? "#111827";
+  const isLinear = shapeType === "line" || shapeType === "arrow";
+
   const w = Math.max(16, element.width);
   const h = Math.max(16, element.height);
   const pad = strokeWidth + 2;
@@ -709,76 +847,179 @@ function ShapeBody({ element }: { element: CanvasElement }) {
   const y2 = pad + endRel.y * Math.max(1, h - pad * 2);
 
   return (
-    <svg
-      width="100%"
-      height="100%"
-      viewBox={`0 0 ${w} ${h}`}
-      className="overflow-visible"
-    >
-      <defs>
-        <marker
-          id={markerId}
-          markerWidth="10"
-          markerHeight="10"
-          refX="8"
-          refY="5"
-          orient="auto"
-          markerUnits="strokeWidth"
+    <div className="relative h-full w-full">
+      <svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${w} ${h}`}
+        className="overflow-visible"
+      >
+        <defs>
+          <marker
+            id={markerId}
+            markerWidth="10"
+            markerHeight="10"
+            refX="8"
+            refY="5"
+            orient="auto"
+            markerUnits="strokeWidth"
+          >
+            <path d="M 1 1 L 9 5 L 1 9 z" fill={strokeColor} />
+          </marker>
+        </defs>
+
+        {shapeType === "rectangle" && (
+          <rect
+            x={pad / 2}
+            y={pad / 2}
+            width={Math.max(4, w - pad)}
+            height={Math.max(4, h - pad)}
+            rx={10}
+            fill={fillColor}
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+          />
+        )}
+
+        {shapeType === "ellipse" && (
+          <ellipse
+            cx={w / 2}
+            cy={h / 2}
+            rx={Math.max(2, (w - pad) / 2)}
+            ry={Math.max(2, (h - pad) / 2)}
+            fill={fillColor}
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+          />
+        )}
+
+        {shapeType === "line" && (
+          <line
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+          />
+        )}
+
+        {shapeType === "arrow" && (
+          <line
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            markerEnd={`url(#${markerId})`}
+          />
+        )}
+      </svg>
+
+      {!isLinear && (isEditing || label || sublabel) && (
+        <div
+          className={cn(
+            "absolute inset-0 flex flex-col items-center justify-center px-3 py-2 text-center",
+            !isEditing && "pointer-events-none"
+          )}
         >
-          <path d="M 1 1 L 9 5 L 1 9 z" fill={strokeColor} />
-        </marker>
-      </defs>
-
-      {shapeType === "rectangle" && (
-        <rect
-          x={pad / 2}
-          y={pad / 2}
-          width={Math.max(4, w - pad)}
-          height={Math.max(4, h - pad)}
-          rx={6}
-          fill={fillColor}
-          stroke={strokeColor}
-          strokeWidth={strokeWidth}
-        />
+          {isEditing ? (
+            <input
+              type="text"
+              autoFocus
+              data-no-drag="true"
+              value={label}
+              placeholder="Shape label..."
+              onChange={(e) => {
+                const next = e.target.value;
+                onUpdateElement(
+                  element.id,
+                  (prev) => ({
+                    ...prev,
+                    content: { ...prev.content, label: next },
+                  }),
+                  { recordHistory: false }
+                );
+              }}
+              onBlur={onEndEdit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === "Escape") {
+                  e.preventDefault();
+                  onEndEdit();
+                }
+              }}
+              style={{ color: labelColor }}
+              className="w-full bg-transparent text-center text-[12.5px] font-semibold outline-none"
+            />
+          ) : (
+            <>
+              {label && (
+                <span
+                  style={{ color: labelColor }}
+                  className="line-clamp-2 text-[12.5px] leading-tight font-semibold break-words"
+                >
+                  {label}
+                </span>
+              )}
+              {sublabel && (
+                <span className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight text-[#4B5563] break-words dark:text-zinc-300">
+                  {sublabel}
+                </span>
+              )}
+            </>
+          )}
+        </div>
       )}
 
-      {shapeType === "ellipse" && (
-        <ellipse
-          cx={w / 2}
-          cy={h / 2}
-          rx={Math.max(2, (w - pad) / 2)}
-          ry={Math.max(2, (h - pad) / 2)}
-          fill={fillColor}
-          stroke={strokeColor}
-          strokeWidth={strokeWidth}
-        />
+      {isLinear && (isEditing || label) && (
+        <div
+          style={{
+            left: `${((x1 + x2) / 2 / w) * 100}%`,
+            top: `${((y1 + y2) / 2 / h) * 100}%`,
+          }}
+          className={cn(
+            "absolute -translate-x-1/2 -translate-y-1/2",
+            !isEditing && "pointer-events-none"
+          )}
+        >
+          {isEditing ? (
+            <input
+              type="text"
+              autoFocus
+              data-no-drag="true"
+              value={label}
+              placeholder="Edge label..."
+              onChange={(e) => {
+                const next = e.target.value;
+                onUpdateElement(
+                  element.id,
+                  (prev) => ({
+                    ...prev,
+                    content: { ...prev.content, label: next },
+                  }),
+                  { recordHistory: false }
+                );
+              }}
+              onBlur={onEndEdit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === "Escape") {
+                  e.preventDefault();
+                  onEndEdit();
+                }
+              }}
+              className="w-24 rounded-full border border-[#4F46E5] bg-white px-2 py-0.5 text-center text-[10.5px] font-medium text-[#111827] shadow-xs outline-none"
+            />
+          ) : (
+            <span className="inline-block rounded-full border border-[#E5E7EB] bg-white/95 px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-[#374151] shadow-2xs dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-200">
+              {label}
+            </span>
+          )}
+        </div>
       )}
-
-      {shapeType === "line" && (
-        <line
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
-          stroke={strokeColor}
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-        />
-      )}
-
-      {shapeType === "arrow" && (
-        <line
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
-          stroke={strokeColor}
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          markerEnd={`url(#${markerId})`}
-        />
-      )}
-    </svg>
+    </div>
   );
 }
 
@@ -1059,8 +1300,8 @@ function TableBody({
       ];
 
   return (
-    <div className="h-full w-full overflow-auto rounded-xl border border-[#E5E7EB] bg-white shadow-xs dark:border-zinc-700 dark:bg-zinc-900">
-      <table className="h-full w-full border-collapse text-left text-[12.5px]">
+    <div className="box-border h-full w-full max-w-full overflow-x-hidden overflow-y-auto rounded-xl border border-[#E5E7EB] bg-white shadow-xs dark:border-zinc-700 dark:bg-zinc-900">
+      <table className="w-full table-fixed border-collapse text-left text-[12.5px]">
         <tbody>
           {rows.map((row, rIdx) => (
             <tr
@@ -1074,10 +1315,10 @@ function TableBody({
               {row.map((cell, cIdx) => (
                 <td
                   key={cIdx}
-                  className="border-r border-b border-[#E5E7EB] p-0 last:border-r-0 dark:border-zinc-700"
+                  className="align-top border-r border-b border-[#E5E7EB] p-0 break-words [overflow-wrap:anywhere] whitespace-normal last:border-r-0 dark:border-zinc-700"
                 >
-                  <input
-                    type="text"
+                  <AutoWrapTextarea
+                    data-no-drag="true"
                     value={cell}
                     placeholder={rIdx === 0 ? `Column ${cIdx + 1}` : ""}
                     onChange={(e) => {
@@ -1099,8 +1340,8 @@ function TableBody({
                       );
                     }}
                     className={cn(
-                      "h-full w-full min-w-[72px] bg-transparent px-2.5 py-2 outline-none focus:bg-[#EEF2FF]/40 dark:focus:bg-indigo-950/30",
-                      rIdx === 0 ? "font-semibold" : "font-normal"
+                      "px-3.5 py-2.5 leading-snug focus:bg-[#EEF2FF]/40 dark:focus:bg-indigo-950/30",
+                      rIdx === 0 ? "font-semibold text-[#111827] dark:text-zinc-100" : "font-normal text-[#374151] dark:text-zinc-200"
                     )}
                   />
                 </td>
@@ -1452,7 +1693,27 @@ function ListTypeControls({
   ];
 
   return (
-    <div className="flex items-center gap-0.5">
+    <div className="flex items-center gap-1.5">
+      <select
+        aria-label="List font"
+        value={((element.style ?? {}) as { fontFamily?: TextFontFamily }).fontFamily ?? "handwriting"}
+        onChange={(e) => {
+          const nextFont = e.target.value as TextFontFamily;
+          onUpdateElement(element.id, (prev) => ({
+            ...prev,
+            style: { ...prev.style, fontFamily: nextFont },
+          }));
+        }}
+        className="h-6 rounded border border-[#E5E7EB] bg-[#F8F9FA] px-1.5 text-[11px] font-medium text-[#111827] outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+      >
+        {TEXT_FONT_OPTIONS.map((opt) => (
+          <option key={opt.id} value={opt.id}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+      <span className="h-4 w-px bg-[#E5E7EB] dark:bg-zinc-700" />
+      <div className="flex items-center gap-0.5">
       {options.map((opt) => (
         <button
           key={opt.id}
@@ -1474,6 +1735,7 @@ function ListTypeControls({
           <HugeiconsIcon icon={opt.icon} size={13} strokeWidth={1.9} />
         </button>
       ))}
+      </div>
     </div>
   );
 }
@@ -1486,6 +1748,8 @@ function ListBody({
   onUpdateElement: CanvasElementItemProps["onUpdateElement"];
 }) {
   const content = readContent<ListElementContent>(element);
+  const style = (element.style ?? {}) as { fontFamily?: TextFontFamily };
+  const listFontCss = resolveTextFontCss(style.fontFamily ?? "handwriting");
   const listType = content.listType ?? "bullet";
   const items = Array.isArray(content.items) ? content.items : [];
 
@@ -1538,10 +1802,13 @@ function ListBody({
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-auto rounded-xl border border-[#E5E7EB] bg-white p-3 shadow-xs dark:border-zinc-700 dark:bg-zinc-900">
-      <div className="space-y-1.5">
+    <div
+      style={{ fontFamily: listFontCss }}
+      className="box-border flex h-full w-full max-w-full flex-col overflow-x-hidden overflow-y-auto rounded-xl border border-[#E5E7EB] bg-white px-5 py-4 shadow-2xs dark:border-zinc-700 dark:bg-zinc-900"
+    >
+      <div className="w-full space-y-2">
         {items.map((item, idx) => (
-          <div key={item.id} className="group/item flex items-center gap-2">
+          <div key={item.id} className="group/item flex w-full min-w-0 items-start gap-2.5">
             {listType === "checklist" && (
               <input
                 type="checkbox"
@@ -1550,19 +1817,18 @@ function ListBody({
                 onChange={(e) =>
                   updateItem(item.id, { checked: e.target.checked }, true)
                 }
-                className="size-4 shrink-0 cursor-pointer rounded border-[#D1D5DB] accent-[#4F46E5]"
+                className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-[#D1D5DB] accent-[#4F46E5]"
               />
             )}
             {listType === "bullet" && (
-              <span className="size-1.5 shrink-0 rounded-full bg-[#4F46E5] dark:bg-indigo-400" />
+              <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#4F46E5] dark:bg-indigo-400" />
             )}
             {listType === "numbered" && (
-              <span className="w-4 shrink-0 text-right text-xs font-semibold text-[#6B7280] tabular-nums dark:text-zinc-400">
+              <span className="mt-0.5 w-5 shrink-0 text-right text-[13px] font-semibold text-[#111827] tabular-nums dark:text-zinc-200">
                 {idx + 1}.
               </span>
             )}
-            <input
-              type="text"
+            <AutoWrapTextarea
               data-no-drag="true"
               value={item.text}
               placeholder="List item..."
@@ -1570,7 +1836,7 @@ function ListBody({
                 updateItem(item.id, { text: e.target.value }, false)
               }
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   addItem(idx);
                 } else if (
@@ -1583,7 +1849,7 @@ function ListBody({
                 }
               }}
               className={cn(
-                "min-w-0 flex-1 bg-transparent text-[13.5px] text-[#111827] outline-none placeholder:text-[#9CA3AF] dark:text-zinc-100 dark:placeholder:text-zinc-500",
+                "min-w-0 flex-1 py-0.5 text-[13.5px] leading-relaxed text-[#374151] placeholder:text-[#9CA3AF] dark:text-zinc-200 dark:placeholder:text-zinc-500",
                 listType === "checklist" &&
                   item.checked &&
                   "text-[#9CA3AF] line-through dark:text-zinc-500"
@@ -1595,7 +1861,7 @@ function ListBody({
                 data-no-drag="true"
                 aria-label="Remove item"
                 onClick={() => removeItem(item.id)}
-                className="inline-flex size-5 shrink-0 items-center justify-center rounded text-[#9CA3AF] opacity-0 transition-opacity group-hover/item:opacity-100 hover:bg-[#F3F4F6] hover:text-[#111827] dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded text-[#9CA3AF] opacity-0 transition-opacity group-hover/item:opacity-100 hover:bg-[#F3F4F6] hover:text-[#111827] dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <HugeiconsIcon icon={Cancel01Icon} size={11} strokeWidth={2} />
               </button>
@@ -1607,11 +1873,51 @@ function ListBody({
         type="button"
         data-no-drag="true"
         onClick={() => addItem()}
-        className="mt-2 inline-flex w-fit items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+        className="mt-2.5 hidden w-fit items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#6B7280] group-hover/el:inline-flex group-focus-within/el:inline-flex hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
       >
         <HugeiconsIcon icon={Add01Icon} size={12} strokeWidth={2} />
         <span>Add item</span>
       </button>
     </div>
+  );
+}
+
+/* ==================== 11. DIAGRAM ELEMENT ==================== */
+
+function DiagramElementBody({
+  notebookId,
+  element,
+  onUpdateElement,
+}: {
+  notebookId?: string;
+  element: CanvasElement;
+  onUpdateElement: CanvasElementItemProps["onUpdateElement"];
+}) {
+  const content = readContent<DiagramElementContent>(element);
+  const title = typeof content.title === "string" ? content.title : undefined;
+  const mermaidCode =
+    typeof content.mermaidCode === "string" ? content.mermaidCode : "";
+
+  return (
+    <DiagramBlock
+      notebookId={notebookId}
+      title={title}
+      mermaidCode={mermaidCode}
+      editable
+      onUpdate={(next, options) => {
+        onUpdateElement(
+          element.id,
+          (prev) => ({
+            ...prev,
+            content: {
+              ...prev.content,
+              ...(next.title !== undefined ? { title: next.title } : {}),
+              mermaidCode: next.mermaidCode,
+            },
+          }),
+          options
+        );
+      }}
+    />
   );
 }

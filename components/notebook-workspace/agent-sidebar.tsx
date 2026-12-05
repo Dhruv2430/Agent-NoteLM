@@ -18,6 +18,7 @@ import {
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import { AgentMarkdown } from "@/components/notebook-workspace/agent-markdown";
+import { DiagramBlock } from "@/components/notebook-workspace/diagram-block";
 import { formatFileSize, generateElementId } from "@/components/notebook-workspace/element-factory";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,13 @@ interface AgentStepItem {
   status: "done" | "running";
 }
 
+interface AgentDiagramPreview {
+  id: string;
+  title?: string;
+  mermaidCode: string;
+  explanation?: string;
+}
+
 interface AgentChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -57,6 +65,7 @@ interface AgentChatMessage {
   mode?: AgentMode;
   model?: string;
   steps?: AgentStepItem[];
+  diagrams?: AgentDiagramPreview[];
   toolCallCount?: number;
   error?: string;
 }
@@ -80,7 +89,11 @@ interface AgentSidebarProps {
   onDiscardBatch: () => void;
   onAddMarkdownToNotebook: (markdown: string, label?: string) => void;
   onAddStickyNote: (text: string) => void;
-  onApplyWriteToolCalls: (calls: AgentWriteToolCall[], label: string) => void;
+  onStreamWriteToolCall: (
+    runId: string,
+    call: AgentWriteToolCall,
+    label: string
+  ) => void;
   onClose: () => void;
 }
 
@@ -88,6 +101,8 @@ const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
 function formatToolStepLabel(call: AgentWriteToolCall): string {
   switch (call.name) {
+    case "draw_diagram":
+      return `Drew diagram "${call.input.title}"`;
     case "add_element":
       return `Added ${call.input.type}`;
     case "update_element":
@@ -116,7 +131,7 @@ export function AgentSidebar({
   onDiscardBatch,
   onAddMarkdownToNotebook,
   onAddStickyNote,
-  onApplyWriteToolCalls,
+  onStreamWriteToolCall,
   onClose,
 }: AgentSidebarProps) {
   const [mode, setMode] = useState<AgentMode>("chat");
@@ -124,8 +139,8 @@ export function AgentSidebar({
   const [availableModels, setAvailableModels] = useState<AgentModelOption[]>([
     {
       tier: "default",
-      id: "llama-3.3-70b-versatile",
-      label: "Llama 3.3 70B",
+      id: "openai/gpt-oss-120b",
+      label: "GPT-OSS 120B",
       description: "Groq · Default",
     },
     {
@@ -403,7 +418,9 @@ export function AgentSidebar({
       const controller = new AbortController();
       abortRef.current = controller;
 
+      const streamRunId = generateElementId();
       const collectedToolCalls: AgentWriteToolCall[] = [];
+      let fullStreamedText = "";
 
       try {
         const res = await fetch("/api/agent", {
@@ -476,8 +493,40 @@ export function AgentSidebar({
               continue;
             }
 
-            if (currentEvent === "delta" && typeof payload.text === "string") {
+            if (currentEvent === "meta" && typeof payload.model === "string") {
+              const resolvedModel = payload.model;
+              const matched = availableModels.find((m) => m.id === resolvedModel);
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? { ...m, model: matched?.label || resolvedModel }
+                    : m
+                )
+              );
+              if (resolvedModel !== selectedModelId) {
+                fetch("/api/agent")
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then(
+                    (
+                      data: {
+                        models?: AgentModelOption[];
+                      } | null
+                    ) => {
+                      if (data?.models && data.models.length > 0) {
+                        setAvailableModels(data.models);
+                        setSelectedModelId(
+                          data.models.some((m) => m.id === resolvedModel)
+                            ? resolvedModel
+                            : data.models[0].id
+                        );
+                      }
+                    }
+                  )
+                  .catch(() => {});
+              }
+            } else if (currentEvent === "delta" && typeof payload.text === "string") {
               const deltaText = payload.text;
+              fullStreamedText += deltaText;
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId
@@ -510,11 +559,30 @@ export function AgentSidebar({
             } else if (currentEvent === "tool_call") {
               const call = payload as unknown as AgentWriteToolCall;
               collectedToolCalls.push(call);
+              onStreamWriteToolCall(
+                streamRunId,
+                call,
+                call.name === "draw_diagram"
+                  ? `Diagram: ${call.input.title}`
+                  : `AI Agent (${collectedToolCalls.length} change${collectedToolCalls.length === 1 ? "" : "s"})`
+              );
+              const nextDiagramPreview: AgentDiagramPreview | null =
+                call.name === "draw_diagram" && call.input.mermaidCode
+                  ? {
+                      id: call.id,
+                      title: call.input.title,
+                      mermaidCode: call.input.mermaidCode,
+                      explanation: call.input.explanation,
+                    }
+                  : null;
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId
                     ? {
                         ...m,
+                        diagrams: nextDiagramPreview
+                          ? [...(m.diagrams ?? []), nextDiagramPreview]
+                          : m.diagrams,
                         steps: [
                           ...(m.steps ?? []),
                           {
@@ -545,15 +613,18 @@ export function AgentSidebar({
                     : m
                 )
               );
+              if (
+                activeMode === "write" &&
+                collectedToolCalls.length === 0 &&
+                fullStreamedText.trim()
+              ) {
+                onAddMarkdownToNotebook(
+                  fullStreamedText,
+                  "AI Agent draft"
+                );
+              }
             }
           }
-        }
-
-        if (collectedToolCalls.length > 0) {
-          onApplyWriteToolCalls(
-            collectedToolCalls,
-            `AI Agent (${collectedToolCalls.length} change${collectedToolCalls.length === 1 ? "" : "s"})`
-          );
         }
       } catch (err) {
         if (!(err instanceof DOMException && err.name === "AbortError")) {
@@ -581,8 +652,9 @@ export function AgentSidebar({
       mode,
       notebookId,
       notebookTitle,
-      onApplyWriteToolCalls,
+      onAddMarkdownToNotebook,
       onKeepBatch,
+      onStreamWriteToolCall,
       pages,
       pendingAgentBatch,
       selectedModelId,
@@ -618,43 +690,27 @@ export function AgentSidebar({
         onChange={handleUploadDoc}
       />
 
-      {/* Top Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#E5E7EB] bg-white px-3.5 dark:border-zinc-800 dark:bg-zinc-950">
+      {/* Top Bar: Model Selector + Status + Clear + Close (no duplicate AI Agent title) */}
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[#E5E7EB] bg-white px-3.5 dark:border-zinc-800 dark:bg-zinc-950">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#F5E5D9] text-[#D98252] dark:bg-orange-950/60 dark:text-orange-300">
-            <HugeiconsIcon icon={SparklesIcon} size={15} strokeWidth={2} />
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h2 className="truncate text-[13.5px] font-semibold text-[#111827] dark:text-zinc-100">
-                AI Agent
-              </h2>
-              <span
-                title={
-                  aiConfigured === false
-                    ? "AI API key not configured"
-                    : aiProvider === "groq"
-                      ? "Groq API connected"
-                      : "CloudHike AI Models connected"
-                }
-                className={cn(
-                  "size-2 shrink-0 rounded-full",
-                  aiConfigured === false
-                    ? "bg-amber-500"
-                    : "bg-[#477A5C]"
-                )}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1">
-          {/* Dynamic Model Selector */}
+          <span
+            title={
+              aiConfigured === false
+                ? "AI API key not configured"
+                : aiProvider === "groq"
+                  ? "Groq API connected"
+                  : "CloudHike AI Models connected"
+            }
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              aiConfigured === false ? "bg-amber-500" : "bg-[#477A5C]"
+            )}
+          />
           <select
             aria-label="AI Model"
             value={selectedModelId}
             onChange={(e) => setSelectedModelId(e.target.value)}
-            className="h-7 max-w-[140px] truncate rounded-md border border-[#E5E7EB] bg-[#F8F9FA] px-2 text-[11px] font-medium text-[#374151] outline-none focus:border-[#4F46E5] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className="h-7 max-w-[180px] truncate rounded-md border border-[#E5E7EB] bg-[#F9FAFB] px-2.5 text-[11.5px] font-medium text-[#374151] outline-none focus:border-[#4F46E5] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
             {availableModels.map((m) => (
               <option key={m.id} value={m.id}>
@@ -662,7 +718,9 @@ export function AgentSidebar({
               </option>
             ))}
           </select>
+        </div>
 
+        <div className="flex items-center gap-1">
           {messages.length > 0 && (
             <button
               type="button"
@@ -687,7 +745,7 @@ export function AgentSidebar({
       </div>
 
       {/* Mode Toggle Bar: Reply in chat / Write to notebook */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E5E7EB] bg-[#F8F9FA] px-3.5 py-2 dark:border-zinc-800 dark:bg-zinc-900/60">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/60">
         <div
           role="group"
           aria-label="Agent mode"
@@ -845,6 +903,38 @@ export function AgentSidebar({
                   <div className="flex items-start gap-2">
                     <span className="mt-1 size-2 shrink-0 rounded-full bg-[#D98252]" />
                     <div className="min-w-0 flex-1 space-y-2">
+                      {/* Live Visual Miniature Preview for Tool-Generated Diagrams */}
+                      {msg.diagrams && msg.diagrams.length > 0 && (
+                        <div className="space-y-2">
+                          {msg.diagrams.map((diag) => (
+                            <DiagramBlock
+                              key={diag.id}
+                              compact
+                              editable={false}
+                              notebookId={notebookId}
+                              title={diag.title}
+                              mermaidCode={diag.mermaidCode}
+                              onUpdate={(next) => {
+                                setMessages((prev) =>
+                                  prev.map((item) =>
+                                    item.id === msg.id
+                                      ? {
+                                          ...item,
+                                          diagrams: (item.diagrams ?? []).map((d) =>
+                                            d.id === diag.id
+                                              ? { ...d, mermaidCode: next.mermaidCode }
+                                              : d
+                                          ),
+                                        }
+                                      : item
+                                  )
+                                );
+                              }}
+                            />
+                          ))}
+                        </div>
+                      )}
+
                       {msg.error ? (
                         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
                           {msg.error}
@@ -856,7 +946,25 @@ export function AgentSidebar({
                           onMouseUp={handleReplyTextSelect}
                           onKeyUp={handleReplyTextSelect}
                         >
-                          <AgentMarkdown content={msg.content} />
+                          <AgentMarkdown
+                            content={msg.content}
+                            notebookId={notebookId}
+                            isStreaming={
+                              isStreaming &&
+                              msg.id === messages[messages.length - 1]?.id
+                            }
+                            onDiagramRepaired={(oldCode, nextCode) => {
+                              setMessages((prev) =>
+                                prev.map((item) => {
+                                  if (item.id !== msg.id) return item;
+                                  const updatedContent = oldCode
+                                    ? item.content.replace(oldCode, nextCode)
+                                    : item.content;
+                                  return { ...item, content: updatedContent };
+                                })
+                              );
+                            }}
+                          />
                         </div>
                       ) : isStreaming ? (
                         <div className="flex items-center gap-2 py-1 text-[12px] text-[#6B7280] dark:text-zinc-400">
@@ -865,29 +973,67 @@ export function AgentSidebar({
                         </div>
                       ) : null}
 
-                      {/* Under each agent reply: Add to notebook button */}
-                      {msg.content && !msg.error && (
-                        <div className="flex items-center gap-1.5 pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onAddMarkdownToNotebook(
-                                msg.content,
-                                "Add reply to notebook"
-                              )
-                            }
-                            className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-2.5 text-[11px] font-medium text-[#374151] transition-colors hover:border-[#D98252] hover:bg-[#F5E5D9]/40 hover:text-[#111827] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                          >
-                            <HugeiconsIcon
-                              icon={NoteAddIcon}
-                              size={13}
-                              strokeWidth={1.9}
-                              className="text-[#D98252]"
-                            />
-                            <span>Add to notebook</span>
-                          </button>
-                        </div>
-                      )}
+                      {/* Under each agent reply: Add to notebook & optional Keep button */}
+                      {(msg.content || (msg.diagrams && msg.diagrams.length > 0)) &&
+                        !msg.error && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const isLastMsg =
+                                  msg.id === messages[messages.length - 1]?.id;
+                                if (
+                                  isLastMsg &&
+                                  pendingAgentBatch &&
+                                  (msg.toolCallCount ?? 0) > 0
+                                ) {
+                                  onKeepBatch();
+                                  return;
+                                }
+                                const diagramMarkdown = (msg.diagrams ?? [])
+                                  .map(
+                                    (d) =>
+                                      `${d.title ? `## ${d.title}\n\n` : ""}\`\`\`mermaid\n${d.mermaidCode}\n\`\`\`${d.explanation ? `\n\n${d.explanation}` : ""}`
+                                  )
+                                  .join("\n\n");
+                                const combined = [diagramMarkdown, msg.content]
+                                  .filter(Boolean)
+                                  .join("\n\n");
+                                onAddMarkdownToNotebook(
+                                  combined,
+                                  msg.diagrams && msg.diagrams.length > 0
+                                    ? `Diagram: ${msg.diagrams[0].title || "Visual"}`
+                                    : "Add reply to notebook"
+                                );
+                              }}
+                              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-2.5 text-[11px] font-medium text-[#374151] transition-colors hover:border-[#D98252] hover:bg-[#F5E5D9]/40 hover:text-[#111827] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            >
+                              <HugeiconsIcon
+                                icon={NoteAddIcon}
+                                size={13}
+                                strokeWidth={1.9}
+                                className="text-[#D98252]"
+                              />
+                              <span>Add to notebook</span>
+                            </button>
+
+                            {pendingAgentBatch &&
+                              msg.id === messages[messages.length - 1]?.id && (
+                                <button
+                                  type="button"
+                                  onClick={onKeepBatch}
+                                  className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#477A5C] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#3A664C]"
+                                >
+                                  <HugeiconsIcon
+                                    icon={Tick02Icon}
+                                    size={12}
+                                    strokeWidth={2.2}
+                                  />
+                                  <span>Keep</span>
+                                </button>
+                              )}
+                          </div>
+                        )}
                     </div>
                   </div>
                 </div>
@@ -944,8 +1090,8 @@ export function AgentSidebar({
           </p>
         )}
 
-        {/* Contextual Suggestion Chips (3-4 chips matching page/doc content) */}
-        <div className="flex flex-wrap gap-1.5">
+        {/* Single-Row Horizontally Scrollable Quick Action Chips */}
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {suggestions.slice(0, 4).map((chip) => (
             <button
               key={chip.id}
@@ -956,7 +1102,7 @@ export function AgentSidebar({
                   overrideMode: chip.preferWriteMode ? "write" : undefined,
                 })
               }
-              className="inline-flex h-7 items-center rounded-lg border border-[#E5E7EB] bg-[#FFFEFA] px-2.5 text-[11.5px] font-medium text-[#374151] transition-colors hover:border-[#D98252]/60 hover:bg-[#F5E5D9]/45 hover:text-[#111827] disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-lg border border-[#E5E7EB] bg-[#FFFEFA] px-2.5 text-[11.5px] font-medium text-[#374151] transition-colors hover:border-[#D98252]/60 hover:bg-[#F5E5D9]/45 hover:text-[#111827] disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               {chip.label}
             </button>

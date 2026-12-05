@@ -1,7 +1,9 @@
 import { findPageTemplate } from "@/lib/notebooks/catalog";
+import { getTemplateLayoutSpec } from "@/lib/notebooks/template-layout";
 import type {
   CanvasElement,
   CodeElementContent,
+  DiagramElementContent,
   EquationElementContent,
   FileElementContent,
   ImageElementContent,
@@ -96,6 +98,10 @@ export function describeElement(el: CanvasElement): string {
       const eq = c as Partial<EquationElementContent>;
       return `${box} Equation(LaTeX): ${eq.latex ?? ""}`;
     }
+    case "diagram": {
+      const d = c as Partial<DiagramElementContent>;
+      return `${box} Diagram(${d.title || "Untitled"}): ${truncate(d.mermaidCode ?? "", 400)}`;
+    }
     case "shape": {
       const sh = c as Partial<ShapeElementContent>;
       return `${box} Shape(${sh.shapeType ?? "rectangle"})`;
@@ -161,7 +167,7 @@ export function buildPageSummary(
     if (el.type === "table") hasTables = true;
     if (el.type === "list") hasLists = true;
     if (el.type === "text" || el.type === "sticky-note") hasText = true;
-    if (el.type === "shape" || el.type === "stroke") hasDrawings = true;
+    if (el.type === "shape" || el.type === "stroke" || el.type === "diagram") hasDrawings = true;
   }
 
   const typeLabels: Record<string, string> = {
@@ -173,6 +179,7 @@ export function buildPageSummary(
     list: "list",
     shape: "shape",
     stroke: "drawing",
+    diagram: "diagram",
     image: "image",
     file: "file",
     link: "link",
@@ -189,6 +196,7 @@ export function buildPageSummary(
       : `Page ${pageNumber} (${tpl.name}) · ${elements.length} element${elements.length === 1 ? "" : "s"}: ${countParts.join(", ")}`;
 
   const dims = page.dimensions ?? { format: "a4", width: 794, height: 1123 };
+  const layoutSpec = getTemplateLayoutSpec(page.template, dims.width, dims.height);
   const elementLines =
     elements.length === 0
       ? ["(This page currently has no elements.)"]
@@ -196,6 +204,7 @@ export function buildPageSummary(
 
   const detailedContext = [
     `Active Page: Page ${pageNumber} of ${allPages.length} (id=${page.id}, template=${page.template}, size=${dims.width}x${dims.height}px)`,
+    `Template Format Guide: ${layoutSpec.aiFormatPrompt}`,
     `Elements (${elements.length}):`,
     ...elementLines,
   ].join("\n");
@@ -278,7 +287,7 @@ export function buildContextualSuggestions(
         id: "draw-diagram",
         label: "Draw diagram",
         prompt:
-          "Draw a clean architecture or flow diagram using shapes and arrows representing the code on this page.",
+          "Create a colorful visual explanation illustration (such as a sequenceDiagram with notes, mindmap, or color-styled architecture diagram with classDef fills — not just a plain flowchart) plus a helpful takeaway sticky note explaining how the code works.",
         preferWriteMode: true,
       },
       {
@@ -328,16 +337,16 @@ export function buildContextualSuggestions(
       },
       {
         id: "make-notes",
-        label: "Make notes",
+        label: "Sketchnotes",
         prompt:
-          "Organize this page into structured study notes with a heading, bullet points, and a recap sticky note.",
+          "Use the Visual Sketchnote Illustrator skill to turn the page into illustrated handwritten notes with a title banner, colorful diagram/mindmap, and a takeaway sticky note.",
         preferWriteMode: true,
       },
       {
         id: "draw-diagram",
         label: "Draw diagram",
         prompt:
-          "Draw a visual concept diagram using rectangles, ellipses, and arrows based on the notes on this page.",
+          "Use the Multi-Style Diagram Architect skill to draw a colorful visual explanation diagram (mindmap, sequenceDiagram, timeline, stateDiagram-v2, or color-styled architecture diagram — not just a plain flowchart) with a sticky takeaway callout.",
         preferWriteMode: true,
       },
       {
@@ -352,16 +361,16 @@ export function buildContextualSuggestions(
   return [
     {
       id: "make-notes",
-      label: "Make notes",
+      label: "Sketchnotes",
       prompt:
-        "Create a clean structured notes template with headings, bullet list, and a summary sticky note.",
+        "Use the Visual Sketchnote Illustrator skill to build a structured handwritten study notes page with bold section titles, bullet lists, colored callouts, and a sticky summary note.",
       preferWriteMode: true,
     },
     {
       id: "draw-diagram",
       label: "Draw diagram",
       prompt:
-        "Draw a 3-step flowchart diagram using shapes and arrows on this page.",
+        "Use the Multi-Style Diagram Architect skill to draw a colorful visual explanation illustration (mindmap, sequenceDiagram, timeline, or color-styled multi-stage diagram with classDef fills — not just a plain flowchart) alongside a handwritten takeaway note.",
       preferWriteMode: true,
     },
     {

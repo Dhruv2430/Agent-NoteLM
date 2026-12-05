@@ -33,6 +33,40 @@ export type StickyColorId = "yellow" | "blue" | "green" | "pink" | "purple";
 
 export type ListKind = "bullet" | "numbered" | "checklist";
 
+export type TextFontFamily = "handwriting" | "sans" | "serif" | "mono";
+
+export const TEXT_FONT_OPTIONS: {
+  id: TextFontFamily;
+  label: string;
+  cssFamily: string;
+}[] = [
+  {
+    id: "handwriting",
+    label: "Handwritten",
+    cssFamily: "var(--font-caveat), cursive",
+  },
+  {
+    id: "sans",
+    label: "Clean Sans",
+    cssFamily: "var(--font-inter), Arial, sans-serif",
+  },
+  {
+    id: "serif",
+    label: "Editorial Serif",
+    cssFamily: "var(--font-instrument-serif), Georgia, serif",
+  },
+  {
+    id: "mono",
+    label: "Monospace",
+    cssFamily: "var(--font-jetbrains-mono), monospace",
+  },
+];
+
+export function resolveTextFontCss(family?: string): string {
+  const found = TEXT_FONT_OPTIONS.find((f) => f.id === family);
+  return found ? found.cssFamily : TEXT_FONT_OPTIONS[0].cssFamily;
+}
+
 export type PageElementType =
   | "text"
   | "sticky-note"
@@ -44,7 +78,8 @@ export type PageElementType =
   | "link"
   | "code"
   | "equation"
-  | "list";
+  | "list"
+  | "diagram";
 
 export interface TextElementContent {
   text: string;
@@ -53,7 +88,9 @@ export interface TextElementContent {
 export interface TextElementStyle {
   fontSize?: number;
   fontWeight?: "normal" | "medium" | "semibold" | "bold";
+  fontFamily?: TextFontFamily;
   color?: string;
+  lineHeight?: number;
 }
 
 export interface StickyNoteElementContent {
@@ -62,18 +99,22 @@ export interface StickyNoteElementContent {
 
 export interface StickyNoteElementStyle {
   color?: StickyColorId;
+  fontFamily?: TextFontFamily;
 }
 
 export interface ShapeElementContent {
   shapeType: ShapeKind;
   startRel?: { x: number; y: number };
   endRel?: { x: number; y: number };
+  label?: string;
+  sublabel?: string;
 }
 
 export interface ShapeElementStyle {
   strokeColor?: string;
   fillColor?: string;
   strokeWidth?: number;
+  labelColor?: string;
 }
 
 export interface NormalizedStrokePoint {
@@ -215,6 +256,16 @@ export interface ListItemData {
 export interface ListElementContent {
   listType: ListKind;
   items: ListItemData[];
+}
+
+export interface DiagramElementContent {
+  title?: string;
+  mermaidCode: string;
+}
+
+export interface DiagramElementStyle {
+  backgroundColor?: string;
+  borderColor?: string;
 }
 
 export interface CanvasElement {

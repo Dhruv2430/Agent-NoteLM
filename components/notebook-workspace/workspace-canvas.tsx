@@ -37,6 +37,7 @@ import {
 } from "@/components/notebook-workspace/types";
 
 interface WorkspaceCanvasProps {
+  notebookId?: string;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   pageRefs: React.MutableRefObject<Record<string, HTMLDivElement | null>>;
   notebookTitle: string;
@@ -164,6 +165,7 @@ function computeStrokePressure(
 }
 
 export function WorkspaceCanvas({
+  notebookId,
   scrollContainerRef,
   pageRefs,
   notebookTitle,
@@ -220,6 +222,25 @@ export function WorkspaceCanvas({
   const strokeDraftRef = useRef<StrokeDraft | null>(null);
   const eraserSessionRef = useRef<EraserSession | null>(null);
 
+  const [containerWidth, setContainerWidth] = useState<number>(0);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const updateWidth = () => setContainerWidth(el.clientWidth);
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scrollContainerRef]);
+
+  const horizontalPad = containerWidth > 0 && containerWidth < 640 ? 32 : 64;
+  const fitScale =
+    containerWidth > 0 && zoom <= 1
+      ? Math.min(1, Math.max(0.35, (containerWidth - horizontalPad) / paperWidth))
+      : 1;
+  const effectiveZoom = zoom * fitScale;
+
   const pagesRef = useRef(pages);
   const toolSettingsRef = useRef(toolSettings);
   useEffect(() => {
@@ -231,11 +252,11 @@ export function WorkspaceCanvas({
     (pageEl: HTMLElement, clientX: number, clientY: number) => {
       const rect = pageEl.getBoundingClientRect();
       return {
-        x: Math.max(0, Math.min(paperWidth, (clientX - rect.left) / zoom)),
-        y: Math.max(0, Math.min(paperHeight, (clientY - rect.top) / zoom)),
+        x: Math.max(0, Math.min(paperWidth, (clientX - rect.left) / effectiveZoom)),
+        y: Math.max(0, Math.min(paperHeight, (clientY - rect.top) / effectiveZoom)),
       };
     },
-    [paperWidth, paperHeight, zoom]
+    [paperWidth, paperHeight, effectiveZoom]
   );
 
   const applyEraseStep = useCallback(
@@ -283,8 +304,8 @@ export function WorkspaceCanvas({
         }
 
         if (session.kind === "move") {
-          const dx = (event.clientX - session.startClientX) / zoom;
-          const dy = (event.clientY - session.startClientY) / zoom;
+          const dx = (event.clientX - session.startClientX) / effectiveZoom;
+          const dy = (event.clientY - session.startClientY) / effectiveZoom;
           if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
             session.moved = true;
           }
@@ -300,8 +321,8 @@ export function WorkspaceCanvas({
         }
 
         if (session.kind === "resize") {
-          const dx = (event.clientX - session.startClientX) / zoom;
-          const dy = (event.clientY - session.startClientY) / zoom;
+          const dx = (event.clientX - session.startClientX) / effectiveZoom;
+          const dy = (event.clientY - session.startClientY) / effectiveZoom;
           if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
             session.resized = true;
           }
@@ -560,6 +581,7 @@ export function WorkspaceCanvas({
             endRel,
           });
           onAddElement(page.id, newShape, true);
+          onSwitchToSelectTool();
         }
       }
 
@@ -609,7 +631,7 @@ export function WorkspaceCanvas({
     shapeFillColor,
     shapeStrokeColor,
     shapeStrokeWidth,
-    zoom,
+    effectiveZoom,
   ]);
 
   function handleCanvasContainerPointerDown(
@@ -640,6 +662,13 @@ export function WorkspaceCanvas({
     page: WorkspacePage
   ) {
     if (isHandActive) return;
+
+    // Never swallow clicks aimed at an element's floating contextual controls
+    if (
+      (event.target as HTMLElement).closest("[data-floating-controls='true']")
+    ) {
+      return;
+    }
 
     onSelectPage(page.id);
     const pageEl = pageRefs.current[page.id];
@@ -873,7 +902,7 @@ export function WorkspaceCanvas({
         isHandActive && (isPanningDrag ? "cursor-grabbing" : "cursor-grab")
       )}
     >
-      <div className="mx-auto flex min-h-full w-fit min-w-full flex-col items-center gap-[32px] px-6 py-[48px] pb-36 sm:px-12">
+      <div className="box-border mx-auto flex min-h-full w-fit min-w-full flex-col items-center gap-[32px] px-4 py-[40px] pb-[140px] sm:px-8">
         {pages.map((page, index) => {
           const isActive = page.id === activePageId;
           const activeShapePreview =
@@ -895,10 +924,10 @@ export function WorkspaceCanvas({
               }}
               data-page-id={page.id}
               style={{
-                width: paperWidth * zoom,
-                height: paperHeight * zoom,
+                width: paperWidth * effectiveZoom,
+                height: paperHeight * effectiveZoom,
               }}
-              className="relative shrink-0"
+              className="relative box-border max-w-full shrink-0"
             >
               <div
                 onPointerDown={(e) => handlePageSurfacePointerDown(e, page)}
@@ -917,13 +946,13 @@ export function WorkspaceCanvas({
                 style={{
                   width: paperWidth,
                   height: paperHeight,
-                  transform: `scale(${zoom})`,
+                  transform: `scale(${effectiveZoom})`,
                   transformOrigin: "top left",
                   touchAction: pointerPassthrough ? "none" : "auto",
                   ...getBasicPatternStyle(page.template),
                 }}
                 className={cn(
-                  "relative overflow-hidden rounded-[3px] border bg-[#FFFFFF] shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-[border-color] duration-150 select-none dark:shadow-[0_4px_24px_rgba(0,0,0,0.45)]",
+                  "relative box-border overflow-hidden rounded-[3px] border bg-[#FFFFFF] shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-[border-color] duration-150 select-none dark:shadow-[0_4px_24px_rgba(0,0,0,0.45)]",
                   cursorClass,
                   isActive
                     ? "border-[#D1D5DB] dark:border-zinc-600"
@@ -953,8 +982,10 @@ export function WorkspaceCanvas({
                     return (
                       <CanvasElementItem
                         key={element.id}
+                        notebookId={notebookId}
                         element={element}
-                        zoom={zoom}
+                        pageTemplate={page.template}
+                        zoom={effectiveZoom}
                         isSelected={isSelected}
                         isMultiSelected={selectedElementIds.length > 1}
                         isEditing={isSelected && editingElementId === element.id}
@@ -996,7 +1027,7 @@ export function WorkspaceCanvas({
                       top: `${activeEraser.y}px`,
                       width: `${toolSettings.eraser.thickness}px`,
                       height: `${toolSettings.eraser.thickness}px`,
-                      borderWidth: `${1.5 / Math.max(0.5, zoom)}px`,
+                      borderWidth: `${1.5 / Math.max(0.5, effectiveZoom)}px`,
                       transform: "translate(-50%, -50%)",
                     }}
                     className="pointer-events-none absolute z-30 rounded-full border-[#4F46E5] bg-white/45 shadow-xs"
@@ -1027,8 +1058,8 @@ export function WorkspaceCanvas({
                         .join(" ")}
                       fill="rgba(79, 70, 229, 0.08)"
                       stroke="#4F46E5"
-                      strokeWidth={1.5 / Math.max(0.5, zoom)}
-                      strokeDasharray={`${5 / Math.max(0.5, zoom)} ${4 / Math.max(0.5, zoom)}`}
+                      strokeWidth={1.5 / Math.max(0.5, effectiveZoom)}
+                      strokeDasharray={`${5 / Math.max(0.5, effectiveZoom)} ${4 / Math.max(0.5, effectiveZoom)}`}
                     />
                   </svg>
                 )}

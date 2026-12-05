@@ -24,7 +24,7 @@ const instrumentSerif = Instrument_Serif({
 
 const caveat = Caveat({
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-caveat",
   display: "swap",
 });

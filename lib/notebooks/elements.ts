@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { PAGE_TEMPLATES } from "@/lib/notebooks/catalog";
+import {
+  nodesEdgesToMermaid,
+  normalizeMermaidCode,
+  parseMermaidJsonObject,
+} from "@/lib/notebooks/mermaid-utils";
 
 export const pageElementTypeSchema = z.enum([
   "text",
@@ -13,6 +18,7 @@ export const pageElementTypeSchema = z.enum([
   "code",
   "equation",
   "list",
+  "diagram",
 ]);
 
 export const stickyColorSchema = z.enum([
@@ -39,6 +45,8 @@ export const fontWeightSchema = z.enum([
   "bold",
 ]);
 
+export const fontFamilySchema = z.enum(["handwriting", "sans", "serif", "mono"]);
+
 export const textContentSchema = z.object({
   text: z.string(),
 });
@@ -46,6 +54,7 @@ export const textContentSchema = z.object({
 export const textStyleSchema = z.object({
   fontSize: z.number().min(10).max(48).optional(),
   fontWeight: fontWeightSchema.optional(),
+  fontFamily: fontFamilySchema.optional(),
   color: z.string().optional(),
 });
 
@@ -89,6 +98,11 @@ export const codeContentSchema = z.object({
 
 export const equationContentSchema = z.object({
   latex: z.string(),
+});
+
+export const diagramContentSchema = z.object({
+  title: z.string().optional(),
+  mermaidCode: z.string(),
 });
 
 export const listItemSchema = z.object({
@@ -138,6 +152,7 @@ export const addElementToolSchema = z.object({
       "code",
       "equation",
       "shape",
+      "diagram",
     ])
     .describe("Kind of notebook element to add."),
   x: z
@@ -157,6 +172,10 @@ export const addElementToolSchema = z.object({
     .describe("Text body for 'text' or 'sticky-note' elements."),
   fontSize: z.number().min(10).max(40).optional(),
   fontWeight: fontWeightSchema.optional(),
+  fontFamily: fontFamilySchema
+    .optional()
+    .describe("Font family for text/notes: handwriting (default), sans, serif, or mono."),
+  color: z.string().optional().describe("Optional ink hex color (e.g. #172F29, #4F46E5, #059669)."),
   stickyColor: stickyColorSchema
     .optional()
     .describe("Sticky note color: yellow, blue, green, pink, or purple."),
@@ -189,10 +208,21 @@ export const addElementToolSchema = z.object({
     .string()
     .optional()
     .describe("LaTeX expression for 'equation' elements."),
+  // Diagram fields
+  title: z
+    .string()
+    .optional()
+    .describe("Title for a 'diagram' element."),
+  mermaidCode: z
+    .string()
+    .optional()
+    .describe("Valid Mermaid.js diagram syntax for a 'diagram' element."),
   // Shape fields
   shapeType: shapeKindSchema
     .optional()
     .describe("Shape kind for 'shape': rectangle, ellipse, line, or arrow."),
+  label: z.string().optional().describe("Optional text label inside a shape or on an arrow."),
+  sublabel: z.string().optional().describe("Optional secondary description inside a shape."),
   strokeColor: z.string().optional(),
   fillColor: z.string().optional(),
   strokeWidth: z.number().min(1).max(10).optional(),
@@ -204,6 +234,37 @@ export const addElementToolSchema = z.object({
     .describe(
       "Optional group ID when placing multiple connected shapes/labels together as one diagram."
     ),
+});
+
+export const diagramNodeColorSchema = z.enum([
+  "indigo",
+  "blue",
+  "emerald",
+  "amber",
+  "rose",
+  "purple",
+  "teal",
+]);
+
+/**
+ * Tool schema: draw_diagram
+ * Creates a visual Mermaid.js diagram block directly on the notebook page.
+ */
+export const drawDiagramToolSchema = z.object({
+  pageId: z
+    .string()
+    .optional()
+    .describe("Target page ID. Omit to draw on the current active page."),
+  title: z.string().describe("Clear, concise title for the diagram or illustration."),
+  mermaidCode: z
+    .string()
+    .describe(
+      "Rich, colorful Mermaid.js v11 diagram syntax tailored to the concept (choose mindmap, sequenceDiagram with rect rgb(...) & Notes, stateDiagram-v2, erDiagram, classDiagram, timeline, quadrantChart, pie, or color-styled flowchart/block diagram using vibrant classDef fills). Do NOT default to plain unstyled flowcharts, and do NOT wrap in backticks or JSON."
+    ),
+  explanation: z
+    .string()
+    .optional()
+    .describe("Clear explanatory takeaway note placed beneath the diagram."),
 });
 
 /**
@@ -219,6 +280,8 @@ export const updateElementToolSchema = z.object({
   text: z.string().optional(),
   fontSize: z.number().min(10).max(40).optional(),
   fontWeight: fontWeightSchema.optional(),
+  fontFamily: fontFamilySchema.optional(),
+  color: z.string().optional(),
   stickyColor: stickyColorSchema.optional(),
   listType: listKindSchema.optional(),
   items: z
@@ -237,6 +300,10 @@ export const updateElementToolSchema = z.object({
   strokeColor: z.string().optional(),
   fillColor: z.string().optional(),
   strokeWidth: z.number().min(1).max(10).optional(),
+  label: z.string().optional(),
+  sublabel: z.string().optional(),
+  title: z.string().optional(),
+  mermaidCode: z.string().optional(),
 });
 
 /**
@@ -291,7 +358,18 @@ export const readPageToolSchema = z.object({
   pageId: z.string().optional().describe("Page ID to inspect."),
 });
 
+export const loadAgentSkillToolSchema = z.object({
+  skillId: z
+    .enum([
+      "sketchnote-illustrator",
+      "diagram-architect",
+      "handwritten-study-notes",
+    ])
+    .describe("ID of the notebook skill playbook to load."),
+});
+
 export type AddElementToolInput = z.infer<typeof addElementToolSchema>;
+export type DrawDiagramToolInput = z.infer<typeof drawDiagramToolSchema>;
 export type UpdateElementToolInput = z.infer<typeof updateElementToolSchema>;
 export type DeleteElementToolInput = z.infer<typeof deleteElementToolSchema>;
 export type CreatePageToolInput = z.infer<typeof createPageToolSchema>;
@@ -299,6 +377,7 @@ export type ChangePageTemplateToolInput = z.infer<typeof changePageTemplateToolS
 export type ReadPageToolInput = z.infer<typeof readPageToolSchema>;
 
 export type AgentWriteToolCall =
+  | { id: string; name: "draw_diagram"; input: DrawDiagramToolInput }
   | { id: string; name: "add_element"; input: AddElementToolInput }
   | { id: string; name: "update_element"; input: UpdateElementToolInput }
   | { id: string; name: "delete_element"; input: DeleteElementToolInput }
@@ -326,8 +405,58 @@ export function getReadOnlyToolDefinitions() {
   ];
 }
 
+export function getDiagramToolDefinitions() {
+  return [
+    {
+      type: "function" as const,
+      function: {
+        name: "draw_diagram",
+        description:
+          "Draw a rich, colorful visual Mermaid diagram (mindmap, sequenceDiagram, stateDiagram-v2, erDiagram, classDiagram, timeline, quadrantChart, pie, or color-styled architecture illustration with classDef fills) directly on the notebook page.",
+        parameters: zodToToolParameters(drawDiagramToolSchema),
+      },
+    },
+    {
+      type: "function" as const,
+      function: {
+        name: "add_element",
+        description:
+          "Add companion illustration & drawing elements onto the page: colorful shapes (rectangle/ellipse/arrow with fillColor, strokeColor, label, sublabel), sticky-note key callouts, text headings/explanations, lists, tables, or equations.",
+        parameters: zodToToolParameters(addElementToolSchema),
+      },
+    },
+    {
+      type: "function" as const,
+      function: {
+        name: "create_page",
+        description:
+          "Create a new page in the notebook if starting a dedicated diagram page.",
+        parameters: zodToToolParameters(createPageToolSchema),
+      },
+    },
+    {
+      type: "function" as const,
+      function: {
+        name: "load_agent_skill",
+        description:
+          "Load a specialized notebook skill guide (sketchnote-illustrator, diagram-architect, or handwritten-study-notes).",
+        parameters: zodToToolParameters(loadAgentSkillToolSchema),
+      },
+    },
+  ];
+}
+
 export function getAgentToolDefinitions() {
   return [
+    {
+      type: "function" as const,
+      function: {
+        name: "draw_diagram",
+        description:
+          "Draw a colorful, labeled, connected diagram (flowchart, vertical pipeline, grid architecture, hub-and-spoke mind map, or cycle) directly on the notebook page with an optional explanatory note. Prefer this over raw shapes for any diagram request.",
+        parameters: zodToToolParameters(drawDiagramToolSchema),
+      },
+    },
     {
       type: "function" as const,
       function: {
@@ -381,6 +510,15 @@ export function getAgentToolDefinitions() {
         parameters: zodToToolParameters(readPageToolSchema),
       },
     },
+    {
+      type: "function" as const,
+      function: {
+        name: "load_agent_skill",
+        description:
+          "Load a specialized notebook skill guide (sketchnote-illustrator, diagram-architect, or handwritten-study-notes).",
+        parameters: zodToToolParameters(loadAgentSkillToolSchema),
+      },
+    },
   ];
 }
 
@@ -412,6 +550,67 @@ export function parseAgentToolCall(
   }
 
   switch (name) {
+    case "draw_diagram": {
+      if (
+        !normalizedArgs.mermaidCode &&
+        Array.isArray(normalizedArgs.nodes) &&
+        normalizedArgs.nodes.length > 0
+      ) {
+        normalizedArgs.mermaidCode = nodesEdgesToMermaid({
+          layout: normalizedArgs.layout as
+            | "horizontal"
+            | "vertical"
+            | "grid"
+            | "hub-spoke"
+            | "cycle"
+            | undefined,
+          nodes: normalizedArgs.nodes as Array<{
+            id: string;
+            label: string;
+            sublabel?: string;
+            shape?: "rectangle" | "ellipse";
+          }>,
+          edges: Array.isArray(normalizedArgs.edges)
+            ? (normalizedArgs.edges as Array<{
+                from: string;
+                to: string;
+                label?: string;
+              }>)
+            : undefined,
+        });
+      }
+      const res = drawDiagramToolSchema.safeParse(normalizedArgs);
+      if (!res.success) {
+        return { ok: false, error: res.error.message };
+      }
+      let resolvedTitle = res.data.title;
+      let resolvedCode = normalizeMermaidCode(res.data.mermaidCode);
+      if (resolvedCode.startsWith("{")) {
+        const nested = parseMermaidJsonObject(resolvedCode);
+        if (nested) {
+          resolvedCode = nested.mermaidCode;
+          if (nested.title) resolvedTitle = nested.title;
+        }
+      }
+      if (!resolvedCode) {
+        return {
+          ok: false,
+          error: "draw_diagram requires valid mermaidCode.",
+        };
+      }
+      return {
+        ok: true,
+        call: {
+          id,
+          name,
+          input: {
+            ...res.data,
+            title: resolvedTitle,
+            mermaidCode: resolvedCode,
+          },
+        },
+      };
+    }
     case "add_element": {
       const res = addElementToolSchema.safeParse(normalizedArgs);
       return res.success

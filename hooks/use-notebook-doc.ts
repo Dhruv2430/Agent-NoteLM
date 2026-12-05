@@ -93,6 +93,10 @@ export function useNotebookDoc(params: {
 
   const [pendingAgentBatch, setPendingAgentBatch] =
     useState<AgentPreviewBatch | null>(null);
+  const streamRunRef = useRef<{
+    runId: string;
+    beforeSnapshot: NotebookDocSnapshot;
+  } | null>(null);
 
   const pastStackRef = useRef<NotebookDocSnapshot[]>([]);
   const futureStackRef = useRef<NotebookDocSnapshot[]>([]);
@@ -241,6 +245,7 @@ export function useNotebookDoc(params: {
       });
 
       if (capturedNextActivePageId) {
+        activePageIdRef.current = capturedNextActivePageId;
         setActivePageId(capturedNextActivePageId);
       }
 
@@ -262,7 +267,87 @@ export function useNotebookDoc(params: {
     [update]
   );
 
+  const applyAgentStreamStep = useCallback(
+    (params: {
+      runId: string;
+      label: string;
+      transform: (current: NotebookDocSnapshot) => {
+        nextSnapshot: NotebookDocSnapshot;
+        addedElementIds: string[];
+        updatedElementIds?: string[];
+        createdPageIds?: string[];
+        nextActivePageId?: string;
+      };
+    }) => {
+      const isFirstStep = streamRunRef.current?.runId !== params.runId;
+      let capturedAdded: string[] = [];
+      let capturedUpdated: string[] = [];
+      let capturedCreatedPages: string[] = [];
+      let capturedNextActivePageId: string | undefined;
+
+      const beforeSnapshot = update(
+        (current) => {
+          const res = params.transform(current);
+          capturedAdded = res.addedElementIds;
+          capturedUpdated = res.updatedElementIds ?? [];
+          capturedCreatedPages = res.createdPageIds ?? [];
+          capturedNextActivePageId = res.nextActivePageId;
+          return res.nextSnapshot;
+        },
+        { recordHistory: isFirstStep }
+      );
+
+      if (isFirstStep) {
+        streamRunRef.current = {
+          runId: params.runId,
+          beforeSnapshot: cloneDocSnapshot(beforeSnapshot),
+        };
+      }
+
+      if (capturedNextActivePageId) {
+        activePageIdRef.current = capturedNextActivePageId;
+        setActivePageId(capturedNextActivePageId);
+      }
+
+      if (
+        capturedAdded.length > 0 ||
+        capturedUpdated.length > 0 ||
+        capturedCreatedPages.length > 0
+      ) {
+        const rootBefore =
+          streamRunRef.current?.beforeSnapshot ?? cloneDocSnapshot(beforeSnapshot);
+        setPendingAgentBatch((prev) => {
+          if (prev && prev.id === params.runId) {
+            return {
+              ...prev,
+              label: params.label,
+              addedElementIds: Array.from(
+                new Set([...prev.addedElementIds, ...capturedAdded])
+              ),
+              updatedElementIds: Array.from(
+                new Set([...prev.updatedElementIds, ...capturedUpdated])
+              ),
+              createdPageIds: Array.from(
+                new Set([...prev.createdPageIds, ...capturedCreatedPages])
+              ),
+            };
+          }
+          return {
+            id: params.runId,
+            label: params.label,
+            addedElementIds: capturedAdded,
+            updatedElementIds: capturedUpdated,
+            createdPageIds: capturedCreatedPages,
+            beforeSnapshot: rootBefore,
+          };
+        });
+      }
+    },
+    [update]
+  );
+
   const keepAgentBatch = useCallback(() => {
+    streamRunRef.current = null;
     setPendingAgentBatch(null);
   }, []);
 
@@ -285,6 +370,7 @@ export function useNotebookDoc(params: {
     ) {
       setActivePageId(before.pages[0].id);
     }
+    streamRunRef.current = null;
     setPendingAgentBatch(null);
   }, [flushPendingTextSnapshot, pendingAgentBatch, syncHistoryCounts]);
 
@@ -371,6 +457,7 @@ export function useNotebookDoc(params: {
     redo,
     pendingAgentBatch,
     applyAgentBatch,
+    applyAgentStreamStep,
     keepAgentBatch,
     discardAgentBatch,
     getPageSummary,

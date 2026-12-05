@@ -72,9 +72,9 @@ export function PageSidebar({
   const canDelete = pages.length > 1;
 
   const sidebarList = (
-    <div className="flex h-full w-[240px] flex-col bg-[#FFFFFF] dark:bg-zinc-950">
+    <div className="flex h-full w-[240px] flex-col bg-[#F9FAFB] dark:bg-zinc-950">
       {/* Sidebar Header */}
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-4 dark:border-zinc-800">
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#E5E7EB] bg-white px-4 dark:border-zinc-800 dark:bg-zinc-950">
         <span className="text-[13px] font-semibold text-[#111827] dark:text-zinc-100">
           Pages ({pages.length})
         </span>
@@ -113,7 +113,7 @@ export function PageSidebar({
                     "relative block aspect-[794/1123] w-full overflow-hidden rounded-lg bg-[#FFFFFF] transition-all duration-150 focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 focus-visible:outline-none",
                     isActive
                       ? "border-2 border-[#4F46E5] shadow-[0_2px_10px_rgba(79,70,229,0.16)]"
-                      : "border border-[#E5E7EB] shadow-[0_1px_4px_rgba(0,0,0,0.04)] hover:border-[#9CA3AF]"
+                      : "border border-[#E5E7EB] shadow-[0_1px_3px_rgba(17,24,39,0.06)] hover:border-[#9CA3AF]"
                   )}
                 >
                   <TemplatePreview
@@ -267,12 +267,12 @@ export function PageSidebar({
                     "inline-flex h-5 min-w-[24px] items-center justify-center rounded-full px-2 text-[11px] font-semibold tabular-nums transition-colors",
                     isActive
                       ? "bg-[#4F46E5] text-white"
-                      : "bg-[#F3F4F6] text-[#6B7280]"
+                      : "border border-[#E5E7EB] bg-white text-[#374151] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                   )}
                 >
                   {index + 1}
                 </span>
-                <span className="max-w-[116px] truncate text-[11px] font-medium text-[#6B7280]">
+                <span className="max-w-[116px] truncate text-[11.5px] font-medium text-[#374151] dark:text-zinc-300">
                   {templateMeta.name}
                 </span>
               </div>
@@ -289,7 +289,7 @@ export function PageSidebar({
       <aside
         aria-label="Pages sidebar"
         className={cn(
-          "hidden h-full shrink-0 overflow-hidden bg-[#FFFFFF] transition-[width] duration-200 ease-out md:block dark:bg-zinc-950",
+          "hidden h-full shrink-0 overflow-hidden bg-[#F9FAFB] transition-[width] duration-200 ease-out md:block dark:bg-zinc-950",
           open ? "w-[240px] border-r border-[#E5E7EB] dark:border-zinc-800" : "w-0 border-r-0"
         )}
       >
@@ -433,9 +433,15 @@ function PageThumbnailOverlay({ page }: { page: WorkspacePage }) {
             width={el.width}
             height={el.height}
             rx={10}
-            fill={el.type === "code" ? "#1F2937" : "#EEF2FF"}
-            fillOpacity={0.6}
-            stroke="#CBD5E1"
+            fill={
+              el.type === "code"
+                ? "#1F2937"
+                : el.type === "diagram"
+                  ? "#F9FAFB"
+                  : "#EEF2FF"
+            }
+            fillOpacity={el.type === "diagram" ? 0.9 : 0.6}
+            stroke={el.type === "diagram" ? "#9CA3AF" : "#CBD5E1"}
             strokeWidth={2}
           />
         );

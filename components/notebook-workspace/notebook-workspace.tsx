@@ -110,6 +110,7 @@ export function NotebookWorkspace({
     redo,
     pendingAgentBatch,
     applyAgentBatch,
+    applyAgentStreamStep,
     keepAgentBatch,
     discardAgentBatch,
     getPageSummary,
@@ -357,10 +358,12 @@ export function NotebookWorkspace({
   const scrollToPage = useCallback((pageId: string) => {
     setActivePageId(pageId);
     requestAnimationFrame(() => {
-      const el = pageRefs.current[pageId];
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
+      requestAnimationFrame(() => {
+        const el = pageRefs.current[pageId];
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
     });
   }, [setActivePageId]);
 
@@ -1150,6 +1153,7 @@ export function NotebookWorkspace({
         pageWidth: dims.width,
         pageHeight: dims.height,
         startZIndex: getNextZIndex(targetPage.elements),
+        template: targetPage.template,
       });
 
       if (rawElements.length === 0) {
@@ -1256,20 +1260,20 @@ export function NotebookWorkspace({
     ]
   );
 
-  const handleApplyWriteToolCalls = useCallback(
-    (toolCalls: AgentWriteToolCall[], label: string) => {
-      if (toolCalls.length === 0) return;
+  const handleStreamWriteToolCall = useCallback(
+    (runId: string, toolCall: AgentWriteToolCall, label: string) => {
       const currentPageId =
         activePageIdRef.current || pagesRef.current[0]?.id || "";
       let scrollTargetId = currentPageId;
 
-      applyAgentBatch({
+      applyAgentStreamStep({
+        runId,
         label,
         transform: (current) => {
           const res = applyAgentWriteToolCalls({
             pages: current.pages,
             activePageId: currentPageId,
-            toolCalls,
+            toolCalls: [toolCall],
             defaultTemplate: current.defaultTemplate,
             paperFormat,
           });
@@ -1293,8 +1297,17 @@ export function NotebookWorkspace({
         scrollToPage(scrollTargetId);
       }
     },
-    [activePageIdRef, applyAgentBatch, pagesRef, paperFormat, scrollToPage]
+    [activePageIdRef, applyAgentStreamStep, pagesRef, paperFormat, scrollToPage]
   );
+
+  const handleKeepAgentBatch = useCallback(() => {
+    keepAgentBatch();
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    void executeSave();
+  }, [executeSave, keepAgentBatch]);
 
   const agentPreviewElementIds = useMemo(() => {
     if (!pendingAgentBatch) return undefined;
@@ -1317,6 +1330,7 @@ export function NotebookWorkspace({
   const canvasViewport = (
     <div className="relative flex h-full min-h-0 flex-1 overflow-hidden">
       <WorkspaceCanvas
+        notebookId={notebook.id}
         scrollContainerRef={scrollContainerRef}
         pageRefs={pageRefs}
         notebookTitle={title}
@@ -1379,7 +1393,7 @@ export function NotebookWorkspace({
             </button>
             <button
               type="button"
-              onClick={keepAgentBatch}
+              onClick={handleKeepAgentBatch}
               className="inline-flex items-center gap-1 rounded-full bg-[#477A5C] px-2.5 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#3A664C]"
             >
               <HugeiconsIcon icon={Tick02Icon} size={11} strokeWidth={2.3} />
@@ -1426,11 +1440,11 @@ export function NotebookWorkspace({
       activePageId={activePageId}
       getPageSummary={getPageSummary}
       pendingAgentBatch={pendingAgentBatch}
-      onKeepBatch={keepAgentBatch}
+      onKeepBatch={handleKeepAgentBatch}
       onDiscardBatch={discardAgentBatch}
       onAddMarkdownToNotebook={handleAddMarkdownToNotebook}
       onAddStickyNote={handleAddStickyNoteFromAgent}
-      onApplyWriteToolCalls={handleApplyWriteToolCalls}
+      onStreamWriteToolCall={handleStreamWriteToolCall}
       onClose={() => setAgentOpen(false)}
     />
   );
@@ -1496,54 +1510,51 @@ export function NotebookWorkspace({
             onDeletePage={handleDeletePage}
           />
 
-          {isMobile ? (
-            <>
-              {canvasViewport}
-              {agentOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 top-[56px] z-40 bg-black/25 backdrop-blur-[1px]"
-                    onClick={() => setAgentOpen(false)}
-                    aria-hidden="true"
-                  />
-                  <div className="fixed top-[56px] right-0 bottom-0 z-40 w-[min(92vw,380px)] shadow-2xl">
+          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            {isMobile ? (
+              <div className="flex h-full w-full min-w-0 flex-1 overflow-hidden">
+                <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+                  {canvasViewport}
+                </div>
+                {agentOpen && (
+                  <div className="h-full w-[min(320px,52vw)] shrink-0 overflow-hidden">
                     {agentPanelContent}
                   </div>
-                </>
-              )}
-            </>
-          ) : (
-            <ResizablePanelGroup
-              orientation="horizontal"
-              className="min-h-0 min-w-0 flex-1"
-            >
-              <ResizablePanel
-                id="workspace-canvas-panel"
-                minSize="42%"
-                className="min-w-0"
+                )}
+              </div>
+            ) : (
+              <ResizablePanelGroup
+                orientation="horizontal"
+                className="flex h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden"
               >
-                {canvasViewport}
-              </ResizablePanel>
+                <ResizablePanel
+                  id="workspace-canvas-panel"
+                  minSize="40%"
+                  className="flex min-h-0 min-w-0 flex-1 overflow-hidden"
+                >
+                  {canvasViewport}
+                </ResizablePanel>
 
-              {agentOpen && (
-                <>
-                  <ResizableHandle
-                    withHandle
-                    className="bg-[#E5E7EB] hover:bg-[#D98252]/60 dark:bg-zinc-800"
-                  />
-                  <ResizablePanel
-                    id="workspace-agent-panel"
-                    defaultSize="32%"
-                    minSize="24%"
-                    maxSize="50%"
-                    className="min-w-[290px]"
-                  >
-                    {agentPanelContent}
-                  </ResizablePanel>
-                </>
-              )}
-            </ResizablePanelGroup>
-          )}
+                {agentOpen && (
+                  <>
+                    <ResizableHandle
+                      withHandle
+                      className="shrink-0 bg-[#E5E7EB] hover:bg-[#D98252]/60 dark:bg-zinc-800"
+                    />
+                    <ResizablePanel
+                      id="workspace-agent-panel"
+                      defaultSize="32%"
+                      minSize="22%"
+                      maxSize="50%"
+                      className="flex min-h-0 min-w-[290px] shrink-0 overflow-hidden"
+                    >
+                      {agentPanelContent}
+                    </ResizablePanel>
+                  </>
+                )}
+              </ResizablePanelGroup>
+            )}
+          </div>
         </div>
 
         <WorkspaceModals
