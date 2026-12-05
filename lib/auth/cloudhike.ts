@@ -1,3 +1,5 @@
+import crypto from "crypto";
+
 export interface CloudHikeUser {
   id: string;
   name: string;
@@ -61,12 +63,43 @@ function getAuthConfig() {
   return { authUrl, publishableKey };
 }
 
+const SESSION_CACHE_TTL_MS = 60_000;
+const SESSION_CACHE_MAX_ENTRIES = 500;
+const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
+
+const globalForSessionCache = globalThis as unknown as {
+  cloudhikeSessionCache:
+    | Map<string, { payload: CloudHikeSessionPayload; cachedUntil: number }>
+    | undefined;
+};
+
+function getSessionCache() {
+  if (!globalForSessionCache.cloudhikeSessionCache) {
+    globalForSessionCache.cloudhikeSessionCache = new Map();
+  }
+  return globalForSessionCache.cloudhikeSessionCache;
+}
+
+function hashSessionToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function isTimeoutOrNetworkError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return (
+    error.name === "TimeoutError" ||
+    error.name === "AbortError" ||
+    error.name === "TypeError"
+  );
+}
+
 async function cloudhikeFetch<T>(
   path: string,
   options: {
     method?: "GET" | "POST";
     body?: Record<string, unknown>;
     token?: string;
+    timeoutMs?: number;
   } = {}
 ): Promise<T> {
   const { authUrl, publishableKey } = getAuthConfig();
@@ -86,7 +119,7 @@ async function cloudhikeFetch<T>(
     headers,
     body: options.method === "POST" ? JSON.stringify(options.body ?? {}) : undefined,
     cache: "no-store",
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS),
   });
 
   const text = await response.text();
@@ -144,32 +177,67 @@ export async function getCloudHikeSession(
 ): Promise<CloudHikeSessionPayload | null> {
   if (!token) return null;
 
-  try {
-    const data = await cloudhikeFetch<CloudHikeSessionPayload | null>(
-      "/get-session",
-      {
-        method: "GET",
-        token,
-      }
-    );
-    if (!data || !data.session || !data.user) {
-      return null;
-    }
-    return data;
-  } catch (error) {
+  const cache = getSessionCache();
+  const tokenHash = hashSessionToken(token);
+  const now = Date.now();
+  const cached = cache.get(tokenHash);
+  if (cached) {
+    const expiresAtMs = new Date(cached.payload.session.expiresAt).getTime();
     if (
-      error instanceof CloudHikeAuthError &&
-      (error.status === 401 || error.status === 403 || error.status === 404)
+      cached.cachedUntil > now &&
+      (Number.isNaN(expiresAtMs) || expiresAtMs > now)
     ) {
+      return cached.payload;
+    }
+    cache.delete(tokenHash);
+  }
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const data = await cloudhikeFetch<CloudHikeSessionPayload | null>(
+        "/get-session",
+        {
+          method: "GET",
+          token,
+          timeoutMs: DEFAULT_FETCH_TIMEOUT_MS,
+        }
+      );
+      if (!data || !data.session || !data.user) {
+        return null;
+      }
+
+      if (cache.size >= SESSION_CACHE_MAX_ENTRIES) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey) cache.delete(oldestKey);
+      }
+      cache.set(tokenHash, {
+        payload: data,
+        cachedUntil: Date.now() + SESSION_CACHE_TTL_MS,
+      });
+
+      return data;
+    } catch (error) {
+      if (
+        error instanceof CloudHikeAuthError &&
+        (error.status === 401 || error.status === 403 || error.status === 404)
+      ) {
+        return null;
+      }
+      if (attempt === 0 && isTimeoutOrNetworkError(error)) {
+        continue;
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`CloudHike session verification skipped: ${message}`);
       return null;
     }
-    console.error("Failed to verify CloudHike session:", error);
-    return null;
   }
+
+  return null;
 }
 
 export async function signOutCloudHike(token: string): Promise<void> {
   if (!token) return;
+  getSessionCache().delete(hashSessionToken(token));
   try {
     await cloudhikeFetch<unknown>("/sign-out", {
       method: "POST",
@@ -177,7 +245,8 @@ export async function signOutCloudHike(token: string): Promise<void> {
       token,
     });
   } catch (error) {
-    console.error("CloudHike sign-out warning:", error);
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`CloudHike sign-out warning: ${message}`);
   }
 }
 

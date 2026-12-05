@@ -53,7 +53,7 @@ const PRIMARY_TOOLS: {
   icon: typeof Cursor01Icon;
 }[] = [
   { id: "cursor", label: "Select", shortcut: "V", icon: Cursor01Icon },
-  { id: "hand", label: "Hand / Pan", shortcut: "H / Space", icon: HandGrabIcon },
+  { id: "hand", label: "Hand / Pan", shortcut: "Hold Space", icon: HandGrabIcon },
   { id: "text", label: "Text", shortcut: "T", icon: TextFontIcon },
   { id: "sticky-note", label: "Sticky Note", shortcut: "N", icon: StickyNote01Icon },
   { id: "image-upload", label: "Image Upload", icon: Image01Icon },

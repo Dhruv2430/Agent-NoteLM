@@ -24,11 +24,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TemplatePreview } from "@/components/notebook-shelf/template-preview";
+import {
+  buildSmoothCenterlinePath,
+  getStrokeContentAndStyle,
+} from "@/components/notebook-workspace/stroke-geometry";
 import { cn } from "@/lib/utils";
 import {
   findPageTemplate,
   PAGE_TEMPLATES,
+  STICKY_NOTE_COLORS,
   TEMPLATE_CATEGORIES,
+  type ShapeElementContent,
+  type ShapeElementStyle,
+  type StickyNoteElementStyle,
   type WorkspacePage,
   type WorkspacePageTemplate,
 } from "@/components/notebook-workspace/types";
@@ -112,6 +120,7 @@ export function PageSidebar({
                     templateId={page.template}
                     className="h-full w-full rounded-none border-0"
                   />
+                  <PageThumbnailOverlay page={page} />
                 </button>
 
                 {/* Hover-revealed 3-dot Menu */}
@@ -305,5 +314,132 @@ export function PageSidebar({
         {sidebarList}
       </aside>
     </>
+  );
+}
+
+function PageThumbnailOverlay({ page }: { page: WorkspacePage }) {
+  if (!page.elements || page.elements.length === 0) {
+    return null;
+  }
+
+  const pageWidth = page.dimensions?.width || 794;
+  const pageHeight = page.dimensions?.height || 1123;
+
+  return (
+    <svg
+      viewBox={`0 0 ${pageWidth} ${pageHeight}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full"
+    >
+      {page.elements.map((el) => {
+        if (el.type === "stroke") {
+          const { tool, points, color, strokeWidth, opacity } =
+            getStrokeContentAndStyle(el);
+          if (points.length === 0) return null;
+          const d = buildSmoothCenterlinePath(points, el.width, el.height);
+          return (
+            <path
+              key={el.id}
+              d={d}
+              transform={`translate(${el.x}, ${el.y})`}
+              fill="none"
+              stroke={color}
+              strokeWidth={Math.max(3, strokeWidth)}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeOpacity={tool === "highlighter" ? opacity : 0.92}
+            />
+          );
+        }
+
+        if (el.type === "shape") {
+          const content = (el.content ?? {}) as Partial<ShapeElementContent>;
+          const style = (el.style ?? {}) as Partial<ShapeElementStyle>;
+          const stroke = style.strokeColor || "#111827";
+          const fill = style.fillColor || "transparent";
+          const sw = Math.max(3, style.strokeWidth || 2);
+          if (content.shapeType === "ellipse") {
+            return (
+              <ellipse
+                key={el.id}
+                cx={el.x + el.width / 2}
+                cy={el.y + el.height / 2}
+                rx={el.width / 2}
+                ry={el.height / 2}
+                fill={fill}
+                stroke={stroke}
+                strokeWidth={sw}
+              />
+            );
+          }
+          if (content.shapeType === "line" || content.shapeType === "arrow") {
+            const s = content.startRel ?? { x: 0, y: 0.5 };
+            const e = content.endRel ?? { x: 1, y: 0.5 };
+            return (
+              <line
+                key={el.id}
+                x1={el.x + s.x * el.width}
+                y1={el.y + s.y * el.height}
+                x2={el.x + e.x * el.width}
+                y2={el.y + e.y * el.height}
+                stroke={stroke}
+                strokeWidth={sw}
+                strokeLinecap="round"
+              />
+            );
+          }
+          return (
+            <rect
+              key={el.id}
+              x={el.x}
+              y={el.y}
+              width={el.width}
+              height={el.height}
+              rx={8}
+              fill={fill}
+              stroke={stroke}
+              strokeWidth={sw}
+            />
+          );
+        }
+
+        if (el.type === "sticky-note") {
+          const style = (el.style ?? {}) as Partial<StickyNoteElementStyle>;
+          const palette =
+            STICKY_NOTE_COLORS.find((c) => c.id === style.color) ??
+            STICKY_NOTE_COLORS[0];
+          return (
+            <rect
+              key={el.id}
+              x={el.x}
+              y={el.y}
+              width={el.width}
+              height={el.height}
+              rx={12}
+              fill={palette.swatch}
+              fillOpacity={0.75}
+              stroke="#D1D5DB"
+              strokeWidth={2}
+            />
+          );
+        }
+
+        return (
+          <rect
+            key={el.id}
+            x={el.x}
+            y={el.y}
+            width={el.width}
+            height={el.height}
+            rx={10}
+            fill={el.type === "code" ? "#1F2937" : "#EEF2FF"}
+            fillOpacity={0.6}
+            stroke="#CBD5E1"
+            strokeWidth={2}
+          />
+        );
+      })}
+    </svg>
   );
 }

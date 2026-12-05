@@ -16,10 +16,21 @@ import {
 } from "@/components/notebook-workspace/page-template-surface";
 import type { ResizeHandleDirection } from "@/components/notebook-workspace/selection-overlay";
 import {
+  buildSmoothCenterlinePath,
+  buildVariableWidthPenPath,
+  createStrokeElement,
+  eraseStrokesWithPixelMode,
+  eraseStrokesWithStrokeMode,
+  type RawStrokePoint,
+} from "@/components/notebook-workspace/stroke-geometry";
+import {
   PAPER_DIMENSIONS,
   type CanvasElement,
   type PagePaperFormat,
   type ShapeKind,
+  type StickyColorId,
+  type StrokeToolKind,
+  type ToolTraySettings,
   type WorkspaceDrawingTool,
   type WorkspacePage,
   type WorkspacePrimaryTool,
@@ -36,10 +47,12 @@ interface WorkspaceCanvasProps {
   activeTool: WorkspacePrimaryTool;
   activeDrawingTool: WorkspaceDrawingTool | null;
   spacePanning: boolean;
+  toolSettings: ToolTraySettings;
   activeShapeKind: ShapeKind;
   shapeStrokeColor: string;
   shapeFillColor: string;
   shapeStrokeWidth: number;
+  activeStickyColor: StickyColorId;
   selectedElementIds: string[];
   editingElementId: string | null;
   onSetEditingElementId: (id: string | null) => void;
@@ -53,6 +66,11 @@ interface WorkspaceCanvasProps {
   ) => void;
   onUpdateElementsBatch: (
     updates: Array<{ id: string; x: number; y: number; width?: number; height?: number }>,
+    options?: { recordHistory?: boolean }
+  ) => void;
+  onReplacePageElements: (
+    pageId: string,
+    elements: CanvasElement[],
     options?: { recordHistory?: boolean }
   ) => void;
   onBeginInteractionSnapshot: () => void;
@@ -73,6 +91,19 @@ interface LassoDraft {
   pageId: string;
   points: Array<{ x: number; y: number }>;
   additive: boolean;
+}
+
+interface StrokeDraft {
+  pageId: string;
+  tool: StrokeToolKind;
+  points: RawStrokePoint[];
+  lastTime: number;
+}
+
+interface EraserSession {
+  pageId: string;
+  lastPoint: { x: number; y: number };
+  erasedAnything: boolean;
 }
 
 type DragSession =
@@ -104,6 +135,33 @@ type DragSession =
       resized: boolean;
     };
 
+function isInkTool(
+  tool: WorkspaceDrawingTool | null
+): tool is StrokeToolKind {
+  return tool === "pen" || tool === "pencil" || tool === "highlighter";
+}
+
+function computeStrokePressure(
+  event: PointerEvent | React.PointerEvent,
+  prevPt?: { x: number; y: number; time: number },
+  currPt?: { x: number; y: number; time: number }
+): number {
+  if (
+    event.pointerType === "pen" &&
+    event.pressure > 0 &&
+    event.pressure <= 1
+  ) {
+    return Math.max(0.18, Math.min(1, event.pressure));
+  }
+  if (prevPt && currPt) {
+    const dt = Math.max(4, currPt.time - prevPt.time);
+    const dist = Math.hypot(currPt.x - prevPt.x, currPt.y - prevPt.y);
+    const velocity = dist / dt;
+    return Math.max(0.28, Math.min(0.92, 0.88 - velocity * 0.25));
+  }
+  return 0.62;
+}
+
 export function WorkspaceCanvas({
   scrollContainerRef,
   pageRefs,
@@ -115,10 +173,12 @@ export function WorkspaceCanvas({
   activeTool,
   activeDrawingTool,
   spacePanning,
+  toolSettings,
   activeShapeKind,
   shapeStrokeColor,
   shapeFillColor,
   shapeStrokeWidth,
+  activeStickyColor,
   selectedElementIds,
   editingElementId,
   onSetEditingElementId,
@@ -127,6 +187,7 @@ export function WorkspaceCanvas({
   onAddElement,
   onUpdateElement,
   onUpdateElementsBatch,
+  onReplacePageElements,
   onBeginInteractionSnapshot,
   onCommitInteractionSnapshot,
   onDeleteElement,
@@ -136,16 +197,33 @@ export function WorkspaceCanvas({
     PAPER_DIMENSIONS[paperFormat];
 
   const isHandActive = activeTool === "hand" || spacePanning;
+  const isInkActive = !isHandActive && isInkTool(activeDrawingTool);
+  const isEraserActive = !isHandActive && activeDrawingTool === "eraser";
   const isLassoActive = !isHandActive && activeDrawingTool === "lasso";
   const isShapesActive = !isHandActive && activeDrawingTool === "shapes";
 
   const [isPanningDrag, setIsPanningDrag] = useState(false);
   const [shapeDraft, setShapeDraft] = useState<ShapeDraft | null>(null);
   const [lassoDraft, setLassoDraft] = useState<LassoDraft | null>(null);
+  const [strokeDraft, setStrokeDraft] = useState<StrokeDraft | null>(null);
+  const [eraserCursor, setEraserCursor] = useState<{
+    pageId: string;
+    x: number;
+    y: number;
+  } | null>(null);
 
   const dragSessionRef = useRef<DragSession | null>(null);
   const shapeDraftRef = useRef<ShapeDraft | null>(null);
   const lassoDraftRef = useRef<LassoDraft | null>(null);
+  const strokeDraftRef = useRef<StrokeDraft | null>(null);
+  const eraserSessionRef = useRef<EraserSession | null>(null);
+
+  const pagesRef = useRef(pages);
+  const toolSettingsRef = useRef(toolSettings);
+  useEffect(() => {
+    pagesRef.current = pages;
+    toolSettingsRef.current = toolSettings;
+  }, [pages, toolSettings]);
 
   const getPageCoords = useCallback(
     (pageEl: HTMLElement, clientX: number, clientY: number) => {
@@ -158,7 +236,36 @@ export function WorkspaceCanvas({
     [paperWidth, paperHeight, zoom]
   );
 
-  // Global pointer move & up handlers for smooth dragging, resizing, panning, lasso, shapes
+  const applyEraseStep = useCallback(
+    (
+      pageId: string,
+      pts: Array<{ x: number; y: number }>,
+      session: EraserSession
+    ) => {
+      const page = pagesRef.current.find((p) => p.id === pageId);
+      if (!page) return;
+      const { mode, thickness } = toolSettingsRef.current.eraser;
+      const radius = Math.max(4, thickness / 2);
+
+      const result =
+        mode === "pixel"
+          ? eraseStrokesWithPixelMode(page.elements, pts, radius)
+          : eraseStrokesWithStrokeMode(page.elements, pts, radius);
+
+      if (result.changed) {
+        session.erasedAnything = true;
+        pagesRef.current = pagesRef.current.map((p) =>
+          p.id === pageId ? { ...p, elements: result.nextElements } : p
+        );
+        onReplacePageElements(pageId, result.nextElements, {
+          recordHistory: false,
+        });
+      }
+    },
+    [onReplacePageElements]
+  );
+
+  // Global pointer move & up handlers
   useEffect(() => {
     function handleWindowPointerMove(event: PointerEvent) {
       const session = dragSessionRef.current;
@@ -268,6 +375,44 @@ export function WorkspaceCanvas({
         }
       }
 
+      if (strokeDraftRef.current) {
+        const draft = strokeDraftRef.current;
+        const pageEl = pageRefs.current[draft.pageId];
+        if (!pageEl) return;
+        const pt = getPageCoords(pageEl, event.clientX, event.clientY);
+        const last = draft.points[draft.points.length - 1];
+        const minDist = draft.tool === "highlighter" ? 3 : 1.5;
+        if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= minDist) {
+          const now = event.timeStamp;
+          const pressure = computeStrokePressure(
+            event,
+            last
+              ? { x: last.x, y: last.y, time: draft.lastTime }
+              : undefined,
+            { x: pt.x, y: pt.y, time: now }
+          );
+          const updated: StrokeDraft = {
+            ...draft,
+            points: [...draft.points, { x: pt.x, y: pt.y, pressure }],
+            lastTime: now,
+          };
+          strokeDraftRef.current = updated;
+          setStrokeDraft(updated);
+        }
+        return;
+      }
+
+      if (eraserSessionRef.current) {
+        const er = eraserSessionRef.current;
+        const pageEl = pageRefs.current[er.pageId];
+        if (!pageEl) return;
+        const pt = getPageCoords(pageEl, event.clientX, event.clientY);
+        setEraserCursor({ pageId: er.pageId, x: pt.x, y: pt.y });
+        applyEraseStep(er.pageId, [er.lastPoint, pt], er);
+        er.lastPoint = pt;
+        return;
+      }
+
       if (shapeDraftRef.current) {
         const pageEl = pageRefs.current[shapeDraftRef.current.pageId];
         if (!pageEl) return;
@@ -313,12 +458,58 @@ export function WorkspaceCanvas({
         }
       }
 
+      if (strokeDraftRef.current) {
+        const draft = strokeDraftRef.current;
+        strokeDraftRef.current = null;
+        setStrokeDraft(null);
+
+        const page = pagesRef.current.find((p) => p.id === draft.pageId);
+        if (page && draft.points.length > 0) {
+          const settings = toolSettingsRef.current;
+          const color =
+            draft.tool === "pen"
+              ? settings.pen.color
+              : draft.tool === "pencil"
+                ? settings.pencil.color
+                : settings.highlighter.color;
+          const strokeWidth =
+            draft.tool === "pen"
+              ? settings.pen.thickness
+              : draft.tool === "pencil"
+                ? settings.pencil.thickness
+                : settings.highlighter.thickness;
+          const opacity =
+            draft.tool === "highlighter"
+              ? settings.highlighter.opacity
+              : undefined;
+
+          const newStroke = createStrokeElement({
+            pageId: page.id,
+            tool: draft.tool,
+            points: draft.points,
+            color,
+            strokeWidth,
+            opacity,
+            zIndex: getNextZIndex(page.elements),
+          });
+          onAddElement(page.id, newStroke, false);
+        }
+      }
+
+      if (eraserSessionRef.current) {
+        const er = eraserSessionRef.current;
+        eraserSessionRef.current = null;
+        if (er.erasedAnything) {
+          onCommitInteractionSnapshot();
+        }
+      }
+
       if (shapeDraftRef.current) {
         const draft = shapeDraftRef.current;
         shapeDraftRef.current = null;
         setShapeDraft(null);
 
-        const page = pages.find((p) => p.id === draft.pageId);
+        const page = pagesRef.current.find((p) => p.id === draft.pageId);
         if (page) {
           const rawDx = draft.currentX - draft.startX;
           const rawDy = draft.currentY - draft.startY;
@@ -375,7 +566,7 @@ export function WorkspaceCanvas({
         lassoDraftRef.current = null;
         setLassoDraft(null);
 
-        const page = pages.find((p) => p.id === draft.pageId);
+        const page = pagesRef.current.find((p) => p.id === draft.pageId);
         if (page) {
           const hitIds = page.elements
             .filter((el) => doesRectIntersectLassoPath(el, draft.points))
@@ -403,6 +594,7 @@ export function WorkspaceCanvas({
     };
   }, [
     activeShapeKind,
+    applyEraseStep,
     getPageCoords,
     onAddElement,
     onCommitInteractionSnapshot,
@@ -410,7 +602,6 @@ export function WorkspaceCanvas({
     onSwitchToSelectTool,
     onUpdateElementsBatch,
     pageRefs,
-    pages,
     scrollContainerRef,
     selectedElementIds,
     shapeFillColor,
@@ -437,7 +628,6 @@ export function WorkspaceCanvas({
       return;
     }
 
-    // Clicking backdrop outside any page deselects
     if (event.target === event.currentTarget) {
       onSelectElements([]);
     }
@@ -454,6 +644,39 @@ export function WorkspaceCanvas({
     if (!pageEl) return;
 
     const pt = getPageCoords(pageEl, event.clientX, event.clientY);
+
+    if (isInkActive && isInkTool(activeDrawingTool)) {
+      event.preventDefault();
+      event.stopPropagation();
+      onSelectElements([]);
+      const now = event.timeStamp;
+      const pressure = computeStrokePressure(event);
+      const draft: StrokeDraft = {
+        pageId: page.id,
+        tool: activeDrawingTool,
+        points: [{ x: pt.x, y: pt.y, pressure }],
+        lastTime: now,
+      };
+      strokeDraftRef.current = draft;
+      setStrokeDraft(draft);
+      return;
+    }
+
+    if (isEraserActive) {
+      event.preventDefault();
+      event.stopPropagation();
+      onSelectElements([]);
+      onBeginInteractionSnapshot();
+      const session: EraserSession = {
+        pageId: page.id,
+        lastPoint: pt,
+        erasedAnything: false,
+      };
+      eraserSessionRef.current = session;
+      setEraserCursor({ pageId: page.id, x: pt.x, y: pt.y });
+      applyEraseStep(page.id, [pt], session);
+      return;
+    }
 
     if (isLassoActive) {
       event.preventDefault();
@@ -483,7 +706,6 @@ export function WorkspaceCanvas({
       return;
     }
 
-    // Only treat clicks directly on empty page background (not inside an existing element)
     const clickedElement = (event.target as HTMLElement).closest(
       "[data-canvas-element='true']"
     );
@@ -513,13 +735,13 @@ export function WorkspaceCanvas({
         zIndex: getNextZIndex(page.elements),
         pageWidth: paperWidth,
         pageHeight: paperHeight,
+        color: activeStickyColor,
       });
       onAddElement(page.id, newSticky, true);
       onSwitchToSelectTool();
       return;
     }
 
-    // Select mode: click empty page deselects
     onSelectElements([]);
   }
 
@@ -527,7 +749,15 @@ export function WorkspaceCanvas({
     event: React.PointerEvent<HTMLDivElement>,
     element: CanvasElement
   ) {
-    if (isHandActive || isLassoActive || isShapesActive) return;
+    if (
+      isHandActive ||
+      isInkActive ||
+      isEraserActive ||
+      isLassoActive ||
+      isShapesActive
+    ) {
+      return;
+    }
     event.stopPropagation();
     onSelectPage(element.pageId);
 
@@ -550,7 +780,15 @@ export function WorkspaceCanvas({
     element: CanvasElement,
     page: WorkspacePage
   ) {
-    if (isHandActive || isLassoActive || isShapesActive) return;
+    if (
+      isHandActive ||
+      isInkActive ||
+      isEraserActive ||
+      isLassoActive ||
+      isShapesActive
+    ) {
+      return;
+    }
     event.stopPropagation();
 
     onBeginInteractionSnapshot();
@@ -606,13 +844,22 @@ export function WorkspaceCanvas({
     ? isPanningDrag
       ? "cursor-grabbing"
       : "cursor-grab"
-    : activeDrawingTool
-      ? "cursor-crosshair"
-      : activeTool === "text"
-        ? "cursor-text"
-        : activeTool === "sticky-note"
-          ? "cursor-crosshair"
-          : "cursor-default";
+    : isEraserActive
+      ? "cursor-none"
+      : activeDrawingTool
+        ? "cursor-crosshair"
+        : activeTool === "text"
+          ? "cursor-text"
+          : activeTool === "sticky-note"
+            ? "cursor-crosshair"
+            : "cursor-default";
+
+  const pointerPassthrough =
+    isHandActive ||
+    isInkActive ||
+    isEraserActive ||
+    isLassoActive ||
+    isShapesActive;
 
   return (
     <main
@@ -624,13 +871,19 @@ export function WorkspaceCanvas({
         isHandActive && (isPanningDrag ? "cursor-grabbing" : "cursor-grab")
       )}
     >
-      <div className="mx-auto flex min-h-full w-fit min-w-full flex-col items-center gap-[32px] px-6 py-[48px] pb-32 sm:px-12">
+      <div className="mx-auto flex min-h-full w-fit min-w-full flex-col items-center gap-[32px] px-6 py-[48px] pb-36 sm:px-12">
         {pages.map((page, index) => {
           const isActive = page.id === activePageId;
           const activeShapePreview =
             shapeDraft && shapeDraft.pageId === page.id ? shapeDraft : null;
           const activeLassoPreview =
             lassoDraft && lassoDraft.pageId === page.id ? lassoDraft : null;
+          const activeStrokePreview =
+            strokeDraft && strokeDraft.pageId === page.id ? strokeDraft : null;
+          const activeEraser =
+            isEraserActive && eraserCursor && eraserCursor.pageId === page.id
+              ? eraserCursor
+              : null;
 
           return (
             <div
@@ -647,11 +900,24 @@ export function WorkspaceCanvas({
             >
               <div
                 onPointerDown={(e) => handlePageSurfacePointerDown(e, page)}
+                onPointerMove={(e) => {
+                  if (!isEraserActive || eraserSessionRef.current) return;
+                  const pageEl = pageRefs.current[page.id];
+                  if (!pageEl) return;
+                  const pt = getPageCoords(pageEl, e.clientX, e.clientY);
+                  setEraserCursor({ pageId: page.id, x: pt.x, y: pt.y });
+                }}
+                onPointerLeave={() => {
+                  if (eraserCursor?.pageId === page.id && !eraserSessionRef.current) {
+                    setEraserCursor(null);
+                  }
+                }}
                 style={{
                   width: paperWidth,
                   height: paperHeight,
                   transform: `scale(${zoom})`,
                   transformOrigin: "top left",
+                  touchAction: pointerPassthrough ? "none" : "auto",
                   ...getBasicPatternStyle(page.template),
                 }}
                 className={cn(
@@ -677,8 +943,7 @@ export function WorkspaceCanvas({
                 <div
                   className={cn(
                     "absolute inset-0 z-10",
-                    (isHandActive || isLassoActive || isShapesActive) &&
-                      "pointer-events-none"
+                    pointerPassthrough && "pointer-events-none"
                   )}
                 >
                   {page.elements.map((element) => {
@@ -706,6 +971,32 @@ export function WorkspaceCanvas({
                     );
                   })}
                 </div>
+
+                {/* Live Freehand Stroke Preview */}
+                {activeStrokePreview && (
+                  <StrokeDraftOverlay
+                    draft={activeStrokePreview}
+                    pageWidth={paperWidth}
+                    pageHeight={paperHeight}
+                    settings={toolSettings}
+                  />
+                )}
+
+                {/* Live Eraser Ring Preview */}
+                {activeEraser && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      left: `${activeEraser.x}px`,
+                      top: `${activeEraser.y}px`,
+                      width: `${toolSettings.eraser.thickness}px`,
+                      height: `${toolSettings.eraser.thickness}px`,
+                      borderWidth: `${1.5 / Math.max(0.5, zoom)}px`,
+                      transform: "translate(-50%, -50%)",
+                    }}
+                    className="pointer-events-none absolute z-30 rounded-full border-[#4F46E5] bg-white/45 shadow-xs"
+                  />
+                )}
 
                 {/* Live Shape Creation Preview */}
                 {activeShapePreview && (
@@ -742,6 +1033,87 @@ export function WorkspaceCanvas({
         })}
       </div>
     </main>
+  );
+}
+
+function StrokeDraftOverlay({
+  draft,
+  pageWidth,
+  pageHeight,
+  settings,
+}: {
+  draft: StrokeDraft;
+  pageWidth: number;
+  pageHeight: number;
+  settings: ToolTraySettings;
+}) {
+  const normalized = draft.points.map((p) => ({
+    x: p.x / pageWidth,
+    y: p.y / pageHeight,
+    pressure: p.pressure,
+  }));
+
+  if (draft.tool === "pen") {
+    const d = buildVariableWidthPenPath(
+      normalized,
+      pageWidth,
+      pageHeight,
+      settings.pen.thickness
+    );
+    return (
+      <svg
+        width={pageWidth}
+        height={pageHeight}
+        className="pointer-events-none absolute inset-0 z-30 overflow-visible"
+      >
+        <path d={d} fill={settings.pen.color} />
+      </svg>
+    );
+  }
+
+  const centerline = buildSmoothCenterlinePath(
+    normalized,
+    pageWidth,
+    pageHeight
+  );
+
+  if (draft.tool === "pencil") {
+    return (
+      <svg
+        width={pageWidth}
+        height={pageHeight}
+        className="pointer-events-none absolute inset-0 z-30 overflow-visible"
+      >
+        <path
+          d={centerline}
+          fill="none"
+          stroke={settings.pencil.color}
+          strokeWidth={settings.pencil.thickness}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeOpacity={0.8}
+          strokeDasharray={`${Math.max(1.5, settings.pencil.thickness * 0.9)} ${Math.max(0.8, settings.pencil.thickness * 0.35)}`}
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      width={pageWidth}
+      height={pageHeight}
+      className="pointer-events-none absolute inset-0 z-30 overflow-visible mix-blend-multiply"
+    >
+      <path
+        d={centerline}
+        fill="none"
+        stroke={settings.highlighter.color}
+        strokeWidth={settings.highlighter.thickness}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeOpacity={settings.highlighter.opacity}
+      />
+    </svg>
   );
 }
 

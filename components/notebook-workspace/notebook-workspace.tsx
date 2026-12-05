@@ -16,6 +16,7 @@ import {
 import { FloatingToolbar } from "@/components/notebook-workspace/floating-toolbar";
 import { PageSidebar } from "@/components/notebook-workspace/page-sidebar";
 import {
+  DEFAULT_TOOL_TRAY_SETTINGS,
   MAX_ZOOM,
   MIN_ZOOM,
   PAPER_DIMENSIONS,
@@ -27,7 +28,8 @@ import {
   type PagePaperFormat,
   type SaveStatus,
   type ShapeKind,
-  type SwatchColorId,
+  type StickyColorId,
+  type ToolTraySettings,
   type WorkspaceDrawingTool,
   type WorkspacePage,
   type WorkspacePageTemplate,
@@ -123,7 +125,11 @@ export function NotebookWorkspace({
     useState<WorkspaceDrawingTool | null>(null);
   const [spacePanning, setSpacePanning] = useState(false);
 
-  const [activeColor, setActiveColor] = useState<SwatchColorId>("black");
+  const [toolSettings, setToolSettings] = useState<ToolTraySettings>(
+    DEFAULT_TOOL_TRAY_SETTINGS
+  );
+  const [activeStickyColor, setActiveStickyColor] =
+    useState<StickyColorId>("yellow");
   const [activeShapeKind, setActiveShapeKind] =
     useState<ShapeKind>("rectangle");
   const [shapeStrokeColor, setShapeStrokeColor] = useState<string>("#111827");
@@ -377,11 +383,25 @@ export function NotebookWorkspace({
     };
   }, [pages, defaultTemplate, executeSave, isDemo, notebook.id]);
 
-  // Collapse sidebar automatically on narrow screens on initial mount
+  // Hydrate remembered per-tool tray settings on client without SSR mismatch
   useEffect(() => {
     const frameId = requestAnimationFrame(() => {
       if (window.innerWidth < 768) {
         setSidebarOpen(false);
+      }
+      try {
+        const raw = window.localStorage.getItem("inkfolio:tool-tray-settings");
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<ToolTraySettings>;
+          setToolSettings((prev) => ({
+            pen: { ...prev.pen, ...parsed.pen },
+            pencil: { ...prev.pencil, ...parsed.pencil },
+            highlighter: { ...prev.highlighter, ...parsed.highlighter },
+            eraser: { ...prev.eraser, ...parsed.eraser },
+          }));
+        }
+      } catch {
+        // Ignore storage read errors
       }
     });
     return () => cancelAnimationFrame(frameId);
@@ -640,9 +660,14 @@ export function NotebookWorkspace({
       if (key === "v") {
         setActiveTool("cursor");
         setActiveDrawingTool(null);
+      } else if (key === "p") {
+        setActiveDrawingTool("pen");
+      } else if (key === "b") {
+        setActiveDrawingTool("pencil");
       } else if (key === "h") {
-        setActiveTool("hand");
-        setActiveDrawingTool(null);
+        setActiveDrawingTool("highlighter");
+      } else if (key === "e") {
+        setActiveDrawingTool("eraser");
       } else if (key === "l") {
         setActiveDrawingTool("lasso");
       } else if (key === "t") {
@@ -950,6 +975,28 @@ export function NotebookWorkspace({
     [pushHistorySnapshot]
   );
 
+  const handleReplacePageElements = useCallback(
+    (
+      pageId: string,
+      elements: CanvasElement[],
+      options?: { recordHistory?: boolean }
+    ) => {
+      if (options?.recordHistory) {
+        flushPendingTextSnapshot();
+        pushHistorySnapshot({
+          pages: pagesRef.current,
+          defaultTemplate: defaultTemplateRef.current,
+        });
+      }
+      setPages((prev) =>
+        prev.map((page) =>
+          page.id === pageId ? { ...page, elements } : page
+        )
+      );
+    },
+    [flushPendingTextSnapshot, pushHistorySnapshot]
+  );
+
   function handleSelectPrimaryTool(tool: WorkspacePrimaryTool) {
     if (tool === "image-upload") {
       setActiveTool("cursor");
@@ -968,19 +1015,55 @@ export function NotebookWorkspace({
   }
 
   function handleSelectDrawingTool(tool: WorkspaceDrawingTool) {
-    if (tool === "pen" || tool === "highlighter" || tool === "eraser") {
-      setActiveDrawingTool((prev) => (prev === tool ? null : tool));
-      showToast("Freehand ink strokes coming soon");
-      return;
-    }
+    setActiveTool("cursor");
     setActiveDrawingTool((prev) => (prev === tool ? null : tool));
   }
 
-  function handleSelectColor(color: SwatchColorId) {
-    setActiveColor(color);
-    const hex =
-      color === "blue" ? "#2563EB" : color === "red" ? "#DC2626" : "#111827";
-    setShapeStrokeColor(hex);
+  function handleUpdateToolSettings<K extends keyof ToolTraySettings>(
+    tool: K,
+    patch: Partial<ToolTraySettings[K]>
+  ) {
+    setToolSettings((prev) => {
+      const next: ToolTraySettings = {
+        ...prev,
+        [tool]: { ...prev[tool], ...patch },
+      };
+      try {
+        window.localStorage.setItem(
+          "inkfolio:tool-tray-settings",
+          JSON.stringify(next)
+        );
+      } catch {
+        // Ignore storage write errors
+      }
+      return next;
+    });
+  }
+
+  function handleSelectStickyColor(color: StickyColorId) {
+    setActiveStickyColor(color);
+    const selectedSet = new Set(selectedIdsRef.current);
+    const hasSelectedSticky = pagesRef.current.some((page) =>
+      page.elements.some(
+        (el) => selectedSet.has(el.id) && el.type === "sticky-note"
+      )
+    );
+    if (hasSelectedSticky) {
+      pushHistorySnapshot({
+        pages: pagesRef.current,
+        defaultTemplate: defaultTemplateRef.current,
+      });
+      setPages((prev) =>
+        prev.map((page) => ({
+          ...page,
+          elements: page.elements.map((el) =>
+            selectedSet.has(el.id) && el.type === "sticky-note"
+              ? { ...el, style: { ...el.style, color } }
+              : el
+          ),
+        }))
+      );
+    }
   }
 
   async function handleImageFileChosen(
@@ -1227,10 +1310,12 @@ export function NotebookWorkspace({
             activeTool={activeTool}
             activeDrawingTool={activeDrawingTool}
             spacePanning={spacePanning}
+            toolSettings={toolSettings}
             activeShapeKind={activeShapeKind}
             shapeStrokeColor={shapeStrokeColor}
             shapeFillColor={shapeFillColor}
             shapeStrokeWidth={shapeStrokeWidth}
+            activeStickyColor={activeStickyColor}
             selectedElementIds={selectedElementIds}
             editingElementId={editingElementId}
             onSetEditingElementId={setEditingElementId}
@@ -1244,6 +1329,7 @@ export function NotebookWorkspace({
             onAddElement={handleAddElement}
             onUpdateElement={handleUpdateElement}
             onUpdateElementsBatch={handleUpdateElementsBatch}
+            onReplacePageElements={handleReplacePageElements}
             onBeginInteractionSnapshot={handleBeginInteractionSnapshot}
             onCommitInteractionSnapshot={handleCommitInteractionSnapshot}
             onDeleteElement={(id) => handleDeleteElements([id])}
@@ -1256,21 +1342,23 @@ export function NotebookWorkspace({
 
         <FloatingToolbar
           activeDrawingTool={activeDrawingTool}
-          activeColor={activeColor}
+          toolSettings={toolSettings}
           activeShapeKind={activeShapeKind}
           shapeStrokeColor={shapeStrokeColor}
           shapeFillColor={shapeFillColor}
           shapeStrokeWidth={shapeStrokeWidth}
+          activeStickyColor={activeStickyColor}
           canUndo={historyCounts.past > 0}
           canRedo={historyCounts.future > 0}
           uploadProgress={uploadProgress}
           toastMessage={toastMessage}
           onSelectDrawingTool={handleSelectDrawingTool}
-          onSelectColor={handleSelectColor}
+          onUpdateToolSettings={handleUpdateToolSettings}
           onSelectShapeKind={setActiveShapeKind}
           onChangeShapeStrokeColor={setShapeStrokeColor}
           onChangeShapeFillColor={setShapeFillColor}
           onChangeShapeStrokeWidth={setShapeStrokeWidth}
+          onSelectStickyColor={handleSelectStickyColor}
           onUndo={performUndo}
           onRedo={performRedo}
         />

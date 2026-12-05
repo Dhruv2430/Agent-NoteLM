@@ -51,6 +51,11 @@ import {
   generateElementId,
 } from "@/components/notebook-workspace/element-factory";
 import {
+  buildSmoothCenterlinePath,
+  buildVariableWidthPenPath,
+  getStrokeContentAndStyle,
+} from "@/components/notebook-workspace/stroke-geometry";
+import {
   SelectionOverlay,
   type ResizeHandleDirection,
 } from "@/components/notebook-workspace/selection-overlay";
@@ -247,6 +252,7 @@ export function CanvasElementItem({
           />
         )}
         {element.type === "shape" && <ShapeBody element={element} />}
+        {element.type === "stroke" && <StrokeBody element={element} />}
         {element.type === "image" && <ImageBody element={element} />}
         {element.type === "file" && <FileAttachmentBody element={element} />}
         {element.type === "table" && (
@@ -751,6 +757,104 @@ function ShapeBody({ element }: { element: CanvasElement }) {
           markerEnd={`url(#${markerId})`}
         />
       )}
+    </svg>
+  );
+}
+
+/* ==================== 3B. FREEHAND STROKE ELEMENT ==================== */
+
+function StrokeBody({ element }: { element: CanvasElement }) {
+  const { tool, points, color, strokeWidth, opacity } =
+    getStrokeContentAndStyle(element);
+  const w = Math.max(16, element.width);
+  const h = Math.max(16, element.height);
+
+  if (points.length === 0) return null;
+
+  if (tool === "pen") {
+    const d = buildVariableWidthPenPath(points, w, h, strokeWidth);
+    return (
+      <svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${w} ${h}`}
+        className="overflow-visible"
+      >
+        <path d={d} fill={color} />
+      </svg>
+    );
+  }
+
+  const centerline = buildSmoothCenterlinePath(points, w, h);
+
+  if (tool === "pencil") {
+    const filterId = `pencil-grain-${element.id}`;
+    return (
+      <svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${w} ${h}`}
+        className="overflow-visible"
+      >
+        <defs>
+          <filter id={filterId} x="-15%" y="-15%" width="130%" height="130%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.9"
+              numOctaves="2"
+              seed="3"
+              result="noise"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="noise"
+              scale={Math.max(1.4, strokeWidth * 0.6)}
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
+        <path
+          d={centerline}
+          fill="none"
+          stroke={color}
+          strokeWidth={strokeWidth * 1.15}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeOpacity={0.42}
+          filter={`url(#${filterId})`}
+        />
+        <path
+          d={centerline}
+          fill="none"
+          stroke={color}
+          strokeWidth={Math.max(0.9, strokeWidth * 0.72)}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeOpacity={0.82}
+          strokeDasharray={`${Math.max(1.5, strokeWidth * 0.9)} ${Math.max(0.8, strokeWidth * 0.35)}`}
+        />
+      </svg>
+    );
+  }
+
+  // Highlighter
+  return (
+    <svg
+      width="100%"
+      height="100%"
+      viewBox={`0 0 ${w} ${h}`}
+      className="overflow-visible mix-blend-multiply"
+    >
+      <path
+        d={centerline}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeOpacity={opacity}
+      />
     </svg>
   );
 }
