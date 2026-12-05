@@ -55,6 +55,7 @@ interface WorkspaceCanvasProps {
   activeStickyColor: StickyColorId;
   selectedElementIds: string[];
   editingElementId: string | null;
+  agentPreviewElementIds?: Set<string>;
   onSetEditingElementId: (id: string | null) => void;
   onSelectPage: (pageId: string) => void;
   onSelectElements: (ids: string[]) => void;
@@ -181,6 +182,7 @@ export function WorkspaceCanvas({
   activeStickyColor,
   selectedElementIds,
   editingElementId,
+  agentPreviewElementIds,
   onSetEditingElementId,
   onSelectPage,
   onSelectElements,
@@ -956,6 +958,9 @@ export function WorkspaceCanvas({
                         isSelected={isSelected}
                         isMultiSelected={selectedElementIds.length > 1}
                         isEditing={isSelected && editingElementId === element.id}
+                        isAgentPreview={Boolean(
+                          agentPreviewElementIds?.has(element.id)
+                        )}
                         onStartEdit={() => onSetEditingElementId(element.id)}
                         onEndEdit={() => onSetEditingElementId(null)}
                         onSelect={(e) => handleElementSelect(e, element)}

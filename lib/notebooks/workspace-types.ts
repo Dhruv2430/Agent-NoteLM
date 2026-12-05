@@ -21,6 +21,8 @@ export type WorkspaceDrawingTool =
   | "shapes"
   | "lasso";
 
+export type ToolTrayDockPosition = "bottom" | "left" | "right";
+
 export type StrokeToolKind = "pen" | "pencil" | "highlighter";
 
 export type EraserMode = "stroke" | "pixel";

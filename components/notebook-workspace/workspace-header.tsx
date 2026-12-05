@@ -19,6 +19,7 @@ import {
   Settings01Icon,
   Share08Icon,
   SidebarLeftIcon,
+  SparklesIcon,
   StickyNote01Icon,
   TextFontIcon,
 } from "@hugeicons/core-free-icons";
@@ -83,6 +84,8 @@ interface WorkspaceHeaderProps {
   onOpenExportPdf: () => void;
   onOpenPageSetup: () => void;
   onOpenNotebookInfo: () => void;
+  agentOpen: boolean;
+  onToggleAgent: () => void;
 }
 
 export function WorkspaceHeader({
@@ -108,6 +111,8 @@ export function WorkspaceHeader({
   onOpenExportPdf,
   onOpenPageSetup,
   onOpenNotebookInfo,
+  agentOpen,
+  onToggleAgent,
 }: WorkspaceHeaderProps) {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState(title);
@@ -316,8 +321,8 @@ export function WorkspaceHeader({
           />
         </nav>
 
-        {/* Right Section: Zoom + Add Page + Share + More */}
-        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 md:w-[270px] lg:w-[300px]">
+        {/* Right Section: Zoom + Add Page + AI Agent + Share + More */}
+        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
           {/* Zoom Controls */}
           <div className="hidden h-8 items-center rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-0.5 sm:inline-flex dark:border-zinc-800 dark:bg-zinc-900">
             <Tooltip>
@@ -382,6 +387,33 @@ export function WorkspaceHeader({
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={6}>
               Add Page
+            </TooltipContent>
+          </Tooltip>
+
+          {/* AI Agent */}
+          <Tooltip>
+            <TooltipTrigger
+              type="button"
+              onClick={onToggleAgent}
+              aria-label="AI Agent"
+              aria-pressed={agentOpen}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#D98252] focus-visible:outline-none",
+                agentOpen
+                  ? "border-[#D98252] bg-[#F5E5D9] text-[#9A4B22] dark:border-orange-700 dark:bg-orange-950/60 dark:text-orange-200"
+                  : "border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] hover:border-[#D98252]/60 hover:bg-[#F5E5D9]/45 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              )}
+            >
+              <HugeiconsIcon
+                icon={SparklesIcon}
+                size={15}
+                strokeWidth={2}
+                className="text-[#D98252]"
+              />
+              <span className="hidden sm:inline">AI Agent</span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {agentOpen ? "Close AI Agent" : "Open AI Agent"}
             </TooltipContent>
           </Tooltip>
 

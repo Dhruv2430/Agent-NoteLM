@@ -84,6 +84,7 @@ interface CanvasElementItemProps {
   isSelected: boolean;
   isMultiSelected: boolean;
   isEditing: boolean;
+  isAgentPreview?: boolean;
   onStartEdit: () => void;
   onEndEdit: () => void;
   onSelect: (event: React.PointerEvent<HTMLDivElement>) => void;
@@ -106,6 +107,7 @@ export function CanvasElementItem({
   isSelected,
   isMultiSelected,
   isEditing,
+  isAgentPreview = false,
   onStartEdit,
   onEndEdit,
   onSelect,
@@ -289,6 +291,25 @@ export function CanvasElementItem({
           cornersOnly={element.type === "image"}
           onStartResize={onStartResize}
         />
+      )}
+
+      {/* Outlined Preview for Newly Added/Modified AI Agent Elements */}
+      {isAgentPreview && (
+        <div
+          aria-hidden="true"
+          style={{ borderWidth: `${2 / Math.max(0.5, zoom)}px` }}
+          className="pointer-events-none absolute -inset-1 z-25 rounded-lg border-dashed border-[#D98252] bg-[#D98252]/[0.04] dark:border-orange-400"
+        >
+          <span
+            style={{
+              transform: `scale(${invScale})`,
+              transformOrigin: "top right",
+            }}
+            className="absolute -top-2.5 right-1 rounded-full bg-[#D98252] px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-white uppercase shadow-2xs"
+          >
+            AI Preview
+          </span>
+        </div>
       )}
     </div>
   );

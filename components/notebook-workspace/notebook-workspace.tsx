@@ -1,17 +1,32 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import type { SerializedNotebook } from "@/lib/notebooks/queries";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { SparklesIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useNotebookDoc } from "@/hooks/use-notebook-doc";
+import type { AgentWriteToolCall } from "@/lib/notebooks/elements";
+import type { SerializedNotebook } from "@/lib/notebooks/queries";
+import { AgentSidebar } from "@/components/notebook-workspace/agent-sidebar";
+import {
+  applyAgentWriteToolCalls,
   cloneElementWithOffset,
   createCodeElement,
   createEquationElement,
   createLinkElement,
   createListElement,
+  createStickyNoteElement,
   createTableElement,
   generateElementId,
   getNextZIndex,
+  markdownToCanvasElements,
+  placeElementsInFreeSpace,
 } from "@/components/notebook-workspace/element-factory";
 import { FloatingToolbar } from "@/components/notebook-workspace/floating-toolbar";
 import { PageSidebar } from "@/components/notebook-workspace/page-sidebar";
@@ -29,6 +44,7 @@ import {
   type SaveStatus,
   type ShapeKind,
   type StickyColorId,
+  type ToolTrayDockPosition,
   type ToolTraySettings,
   type WorkspaceDrawingTool,
   type WorkspacePage,
@@ -52,13 +68,6 @@ interface NotebookWorkspaceProps {
   isDemo?: boolean;
 }
 
-interface HistorySnapshot {
-  pages: WorkspacePage[];
-  defaultTemplate: WorkspacePageTemplate;
-}
-
-const MAX_HISTORY_STEPS = 60;
-
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
@@ -69,46 +78,6 @@ function isEditableElement(target: EventTarget | null): boolean {
   return Boolean(target.closest("[contenteditable='true']"));
 }
 
-function createInitialPages(
-  primaryTemplate: WorkspacePageTemplate
-): WorkspacePage[] {
-  const dims = {
-    format: "a4" as const,
-    width: PAPER_DIMENSIONS.a4.width,
-    height: PAPER_DIMENSIONS.a4.height,
-  };
-  return [
-    {
-      id: generateElementId(),
-      pageIndex: 0,
-      template: primaryTemplate,
-      dimensions: dims,
-      hasSampleContent: true,
-      elements: [],
-    },
-    {
-      id: generateElementId(),
-      pageIndex: 1,
-      template: primaryTemplate,
-      dimensions: dims,
-      hasSampleContent: false,
-      elements: [],
-    },
-    {
-      id: generateElementId(),
-      pageIndex: 2,
-      template: primaryTemplate,
-      dimensions: dims,
-      hasSampleContent: false,
-      elements: [],
-    },
-  ];
-}
-
-function cloneSnapshot(snapshot: HistorySnapshot): HistorySnapshot {
-  return structuredClone(snapshot);
-}
-
 export function NotebookWorkspace({
   notebook,
   initialPages,
@@ -117,9 +86,41 @@ export function NotebookWorkspace({
   const initialTemplate = resolveInitialWorkspaceTemplate(
     notebook.defaultTemplate
   );
+  const isMobile = useIsMobile();
+
+  const {
+    pages,
+    setPages,
+    pagesRef,
+    defaultTemplate,
+    setDefaultTemplate,
+    defaultTemplateRef,
+    paperFormat,
+    setPaperFormat,
+    activePageId,
+    setActivePageId,
+    activePageIdRef,
+    historyCounts,
+    pushHistorySnapshot,
+    flushPendingTextSnapshot,
+    beginInteractionSnapshot,
+    commitInteractionSnapshot,
+    scheduleDebouncedTextSnapshot,
+    undo,
+    redo,
+    pendingAgentBatch,
+    applyAgentBatch,
+    keepAgentBatch,
+    discardAgentBatch,
+    getPageSummary,
+  } = useNotebookDoc({
+    initialTemplate,
+    initialPages,
+  });
 
   const [title, setTitle] = useState(notebook.title);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [agentOpen, setAgentOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<WorkspacePrimaryTool>("cursor");
   const [activeDrawingTool, setActiveDrawingTool] =
     useState<WorkspaceDrawingTool | null>(null);
@@ -128,6 +129,8 @@ export function NotebookWorkspace({
   const [toolSettings, setToolSettings] = useState<ToolTraySettings>(
     DEFAULT_TOOL_TRAY_SETTINGS
   );
+  const [dockPosition, setDockPosition] =
+    useState<ToolTrayDockPosition>("bottom");
   const [activeStickyColor, setActiveStickyColor] =
     useState<StickyColorId>("yellow");
   const [activeShapeKind, setActiveShapeKind] =
@@ -137,20 +140,6 @@ export function NotebookWorkspace({
   const [shapeStrokeWidth, setShapeStrokeWidth] = useState<number>(2);
 
   const [zoom, setZoom] = useState<number>(1);
-  const [defaultTemplate, setDefaultTemplate] =
-    useState<WorkspacePageTemplate>(initialTemplate);
-
-  const [pages, setPages] = useState<WorkspacePage[]>(() =>
-    initialPages && initialPages.length > 0
-      ? initialPages
-      : createInitialPages(initialTemplate)
-  );
-  const [paperFormat, setPaperFormat] = useState<PagePaperFormat>(
-    () => initialPages?.[0]?.dimensions?.format ?? "a4"
-  );
-  const [activePageId, setActivePageId] = useState<string>(
-    () => initialPages?.[0]?.id ?? pages[0]?.id ?? ""
-  );
   const [templatePickerPageId, setTemplatePickerPageId] = useState<string>(
     () => initialPages?.[0]?.id ?? pages[0]?.id ?? ""
   );
@@ -165,28 +154,14 @@ export function NotebookWorkspace({
     percent: number;
   } | null>(null);
 
-  // Undo / Redo stacks
-  const pastStackRef = useRef<HistorySnapshot[]>([]);
-  const futureStackRef = useRef<HistorySnapshot[]>([]);
-  const interactionSnapshotRef = useRef<HistorySnapshot | null>(null);
-  const textEditTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [historyCounts, setHistoryCounts] = useState({ past: 0, future: 0 });
-
   // Clipboard for Copy / Paste
   const clipboardRef = useRef<CanvasElement[]>([]);
 
-  // Latest state refs for event handlers and autosave
-  const pagesRef = useRef(pages);
-  const defaultTemplateRef = useRef(defaultTemplate);
   const selectedIdsRef = useRef(selectedElementIds);
-  const activePageIdRef = useRef(activePageId);
 
   useEffect(() => {
-    pagesRef.current = pages;
-    defaultTemplateRef.current = defaultTemplate;
     selectedIdsRef.current = selectedElementIds;
-    activePageIdRef.current = activePageId;
-  }, [pages, defaultTemplate, selectedElementIds, activePageId]);
+  }, [selectedElementIds]);
 
   // Autosave refs
   const hasHydratedRef = useRef(false);
@@ -213,95 +188,24 @@ export function NotebookWorkspace({
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      if (textEditTimerRef.current) clearTimeout(textEditTimerRef.current);
       if (saveAbortRef.current) saveAbortRef.current.abort();
     };
   }, []);
 
-  const syncHistoryCounts = useCallback(() => {
-    setHistoryCounts({
-      past: pastStackRef.current.length,
-      future: futureStackRef.current.length,
-    });
-  }, []);
-
-  const pushHistorySnapshot = useCallback(
-    (snapshot: HistorySnapshot) => {
-      pastStackRef.current = [
-        ...pastStackRef.current.slice(-(MAX_HISTORY_STEPS - 1)),
-        cloneSnapshot(snapshot),
-      ];
-      futureStackRef.current = [];
-      syncHistoryCounts();
-    },
-    [syncHistoryCounts]
-  );
-
-  const flushPendingTextSnapshot = useCallback(() => {
-    if (textEditTimerRef.current) {
-      clearTimeout(textEditTimerRef.current);
-      textEditTimerRef.current = null;
-    }
-    if (interactionSnapshotRef.current) {
-      pushHistorySnapshot(interactionSnapshotRef.current);
-      interactionSnapshotRef.current = null;
-    }
-  }, [pushHistorySnapshot]);
-
-  const handleBeginInteractionSnapshot = useCallback(() => {
-    flushPendingTextSnapshot();
-    interactionSnapshotRef.current = cloneSnapshot({
-      pages: pagesRef.current,
-      defaultTemplate: defaultTemplateRef.current,
-    });
-  }, [flushPendingTextSnapshot]);
-
-  const handleCommitInteractionSnapshot = useCallback(() => {
-    if (interactionSnapshotRef.current) {
-      pushHistorySnapshot(interactionSnapshotRef.current);
-      interactionSnapshotRef.current = null;
-    }
-  }, [pushHistorySnapshot]);
+  const handleBeginInteractionSnapshot = beginInteractionSnapshot;
+  const handleCommitInteractionSnapshot = commitInteractionSnapshot;
 
   const performUndo = useCallback(() => {
-    flushPendingTextSnapshot();
-    const previous = pastStackRef.current.pop();
-    if (!previous) return;
-
-    futureStackRef.current.push(
-      cloneSnapshot({
-        pages: pagesRef.current,
-        defaultTemplate: defaultTemplateRef.current,
-      })
-    );
-    setPages(previous.pages);
-    setDefaultTemplate(previous.defaultTemplate);
-    if (previous.pages[0]?.dimensions?.format) {
-      setPaperFormat(previous.pages[0].dimensions.format);
+    if (undo()) {
+      setSelectedElementIds([]);
     }
-    setSelectedElementIds([]);
-    syncHistoryCounts();
-  }, [flushPendingTextSnapshot, syncHistoryCounts]);
+  }, [undo]);
 
   const performRedo = useCallback(() => {
-    flushPendingTextSnapshot();
-    const next = futureStackRef.current.pop();
-    if (!next) return;
-
-    pastStackRef.current.push(
-      cloneSnapshot({
-        pages: pagesRef.current,
-        defaultTemplate: defaultTemplateRef.current,
-      })
-    );
-    setPages(next.pages);
-    setDefaultTemplate(next.defaultTemplate);
-    if (next.pages[0]?.dimensions?.format) {
-      setPaperFormat(next.pages[0].dimensions.format);
+    if (redo()) {
+      setSelectedElementIds([]);
     }
-    setSelectedElementIds([]);
-    syncHistoryCounts();
-  }, [flushPendingTextSnapshot, syncHistoryCounts]);
+  }, [redo]);
 
   // Debounced autosave (~900ms after last mutation)
   const executeSave = useCallback(async () => {
@@ -357,7 +261,7 @@ export function NotebookWorkspace({
       }
       setSaveStatus("error");
     }
-  }, [isDemo, notebook.id]);
+  }, [defaultTemplateRef, isDemo, notebook.id, pagesRef]);
 
   useEffect(() => {
     if (!hasHydratedRef.current) {
@@ -400,6 +304,14 @@ export function NotebookWorkspace({
             eraser: { ...prev.eraser, ...parsed.eraser },
           }));
         }
+        const savedDock = window.localStorage.getItem("inkfolio:tool-tray-dock");
+        if (
+          savedDock === "left" ||
+          savedDock === "right" ||
+          savedDock === "bottom"
+        ) {
+          setDockPosition(savedDock);
+        }
       } catch {
         // Ignore storage read errors
       }
@@ -440,7 +352,7 @@ export function NotebookWorkspace({
     }
 
     return () => observer.disconnect();
-  }, [pages]);
+  }, [pages, setActivePageId]);
 
   const scrollToPage = useCallback((pageId: string) => {
     setActivePageId(pageId);
@@ -450,7 +362,7 @@ export function NotebookWorkspace({
         el.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     });
-  }, []);
+  }, [setActivePageId]);
 
   const handleZoomIn = useCallback(() => {
     setZoom((prev) =>
@@ -484,7 +396,7 @@ export function NotebookWorkspace({
       );
       setSelectedElementIds((prev) => prev.filter((id) => !deleteSet.has(id)));
     },
-    [pushHistorySnapshot]
+    [defaultTemplateRef, pagesRef, pushHistorySnapshot, setPages]
   );
 
   const handleCopySelected = useCallback(() => {
@@ -507,7 +419,7 @@ export function NotebookWorkspace({
           : `Copied ${copied.length} elements`
       );
     }
-  }, [showToast]);
+  }, [pagesRef, showToast]);
 
   const handlePasteElements = useCallback(() => {
     const copied = clipboardRef.current;
@@ -541,7 +453,7 @@ export function NotebookWorkspace({
       )
     );
     setSelectedElementIds(pasted.map((el) => el.id));
-  }, [pushHistorySnapshot]);
+  }, [activePageIdRef, defaultTemplateRef, pagesRef, pushHistorySnapshot, setPages]);
 
   const handleDuplicateSelected = useCallback(() => {
     const selected = selectedIdsRef.current;
@@ -572,7 +484,7 @@ export function NotebookWorkspace({
     if (newIds.length > 0) {
       setSelectedElementIds(newIds);
     }
-  }, [pushHistorySnapshot]);
+  }, [defaultTemplateRef, pagesRef, pushHistorySnapshot, setPages]);
 
   // Global keyboard shortcuts (Undo/Redo, Copy/Paste/Duplicate, Zoom, Delete, Tool shortcuts, Space Pan)
   useEffect(() => {
@@ -885,7 +797,7 @@ export function NotebookWorkspace({
         setEditingElementId(null);
       }
     },
-    [flushPendingTextSnapshot, pushHistorySnapshot]
+    [defaultTemplateRef, flushPendingTextSnapshot, pagesRef, pushHistorySnapshot, setPages]
   );
 
   const handleUpdateElement = useCallback(
@@ -902,22 +814,7 @@ export function NotebookWorkspace({
           defaultTemplate: defaultTemplateRef.current,
         });
       } else {
-        if (!interactionSnapshotRef.current) {
-          interactionSnapshotRef.current = cloneSnapshot({
-            pages: pagesRef.current,
-            defaultTemplate: defaultTemplateRef.current,
-          });
-        }
-        if (textEditTimerRef.current) {
-          clearTimeout(textEditTimerRef.current);
-        }
-        textEditTimerRef.current = setTimeout(() => {
-          if (interactionSnapshotRef.current) {
-            pushHistorySnapshot(interactionSnapshotRef.current);
-            interactionSnapshotRef.current = null;
-          }
-          textEditTimerRef.current = null;
-        }, 650);
+        scheduleDebouncedTextSnapshot();
       }
 
       setPages((prev) =>
@@ -930,7 +827,7 @@ export function NotebookWorkspace({
         })
       );
     },
-    [flushPendingTextSnapshot, pushHistorySnapshot]
+    [defaultTemplateRef, flushPendingTextSnapshot, pagesRef, pushHistorySnapshot, scheduleDebouncedTextSnapshot, setPages]
   );
 
   const handleUpdateElementsBatch = useCallback(
@@ -972,7 +869,7 @@ export function NotebookWorkspace({
         })
       );
     },
-    [pushHistorySnapshot]
+    [defaultTemplateRef, pagesRef, pushHistorySnapshot, setPages]
   );
 
   const handleReplacePageElements = useCallback(
@@ -994,7 +891,7 @@ export function NotebookWorkspace({
         )
       );
     },
-    [flushPendingTextSnapshot, pushHistorySnapshot]
+    [defaultTemplateRef, flushPendingTextSnapshot, pagesRef, pushHistorySnapshot, setPages]
   );
 
   function handleSelectPrimaryTool(tool: WorkspacePrimaryTool) {
@@ -1039,6 +936,15 @@ export function NotebookWorkspace({
       return next;
     });
   }
+
+  const handleChangeDockPosition = useCallback((pos: ToolTrayDockPosition) => {
+    setDockPosition(pos);
+    try {
+      window.localStorage.setItem("inkfolio:tool-tray-dock", pos);
+    } catch {
+      // Ignore storage write errors
+    }
+  }, []);
 
   function handleSelectStickyColor(color: StickyColorId) {
     setActiveStickyColor(color);
@@ -1230,6 +1136,174 @@ export function NotebookWorkspace({
     );
   }
 
+  const handleAddMarkdownToNotebook = useCallback(
+    (markdown: string, label = "Add to notebook") => {
+      const targetPage =
+        pagesRef.current.find((p) => p.id === activePageIdRef.current) ??
+        pagesRef.current[0];
+      if (!targetPage) return;
+
+      const dims = targetPage.dimensions ?? currentPaperDimensions(paperFormat);
+      const rawElements = markdownToCanvasElements({
+        markdown,
+        pageId: targetPage.id,
+        pageWidth: dims.width,
+        pageHeight: dims.height,
+        startZIndex: getNextZIndex(targetPage.elements),
+      });
+
+      if (rawElements.length === 0) {
+        showToast("Nothing to add from this selection.");
+        return;
+      }
+
+      let scrollTargetId = targetPage.id;
+      applyAgentBatch({
+        label,
+        transform: (current) => {
+          const placed = placeElementsInFreeSpace({
+            pages: current.pages,
+            targetPageId: targetPage.id,
+            newElements: rawElements,
+            defaultTemplate: current.defaultTemplate,
+            paperFormat,
+          });
+          scrollTargetId = placed.lastTargetPageId;
+          return {
+            nextSnapshot: {
+              ...current,
+              pages: placed.nextPages,
+            },
+            addedElementIds: placed.placedIds,
+            createdPageIds: placed.createdPageIds,
+            nextActivePageId: placed.lastTargetPageId,
+          };
+        },
+      });
+
+      setSelectedElementIds([]);
+      setEditingElementId(null);
+      if (scrollTargetId !== targetPage.id) {
+        scrollToPage(scrollTargetId);
+      }
+      showToast(
+        `Added ${rawElements.length} element${rawElements.length === 1 ? "" : "s"} — Keep or Discard`
+      );
+    },
+    [activePageIdRef, applyAgentBatch, pagesRef, paperFormat, scrollToPage, showToast]
+  );
+
+  const handleAddStickyNoteFromAgent = useCallback(
+    (text: string) => {
+      const clean = text.trim();
+      if (!clean) return;
+      const targetPage =
+        pagesRef.current.find((p) => p.id === activePageIdRef.current) ??
+        pagesRef.current[0];
+      if (!targetPage) return;
+
+      const dims = targetPage.dimensions ?? currentPaperDimensions(paperFormat);
+      const sticky = createStickyNoteElement({
+        pageId: targetPage.id,
+        x: 44,
+        y: 48,
+        zIndex: getNextZIndex(targetPage.elements),
+        pageWidth: dims.width,
+        pageHeight: dims.height,
+        color: activeStickyColor,
+        width: 240,
+        height: Math.min(320, Math.max(160, Math.ceil(clean.length / 26) * 22 + 72)),
+        text: clean,
+      });
+
+      let scrollTargetId = targetPage.id;
+      applyAgentBatch({
+        label: "Sticky note",
+        transform: (current) => {
+          const placed = placeElementsInFreeSpace({
+            pages: current.pages,
+            targetPageId: targetPage.id,
+            newElements: [sticky],
+            defaultTemplate: current.defaultTemplate,
+            paperFormat,
+          });
+          scrollTargetId = placed.lastTargetPageId;
+          return {
+            nextSnapshot: {
+              ...current,
+              pages: placed.nextPages,
+            },
+            addedElementIds: placed.placedIds,
+            createdPageIds: placed.createdPageIds,
+            nextActivePageId: placed.lastTargetPageId,
+          };
+        },
+      });
+
+      if (scrollTargetId !== targetPage.id) {
+        scrollToPage(scrollTargetId);
+      }
+      showToast("Added sticky note — Keep or Discard");
+    },
+    [
+      activePageIdRef,
+      activeStickyColor,
+      applyAgentBatch,
+      pagesRef,
+      paperFormat,
+      scrollToPage,
+      showToast,
+    ]
+  );
+
+  const handleApplyWriteToolCalls = useCallback(
+    (toolCalls: AgentWriteToolCall[], label: string) => {
+      if (toolCalls.length === 0) return;
+      const currentPageId =
+        activePageIdRef.current || pagesRef.current[0]?.id || "";
+      let scrollTargetId = currentPageId;
+
+      applyAgentBatch({
+        label,
+        transform: (current) => {
+          const res = applyAgentWriteToolCalls({
+            pages: current.pages,
+            activePageId: currentPageId,
+            toolCalls,
+            defaultTemplate: current.defaultTemplate,
+            paperFormat,
+          });
+          scrollTargetId = res.nextActivePageId;
+          return {
+            nextSnapshot: {
+              ...current,
+              pages: res.nextPages,
+            },
+            addedElementIds: res.addedElementIds,
+            updatedElementIds: res.updatedElementIds,
+            createdPageIds: res.createdPageIds,
+            nextActivePageId: res.nextActivePageId,
+          };
+        },
+      });
+
+      setSelectedElementIds([]);
+      setEditingElementId(null);
+      if (scrollTargetId && scrollTargetId !== currentPageId) {
+        scrollToPage(scrollTargetId);
+      }
+    },
+    [activePageIdRef, applyAgentBatch, pagesRef, paperFormat, scrollToPage]
+  );
+
+  const agentPreviewElementIds = useMemo(() => {
+    if (!pendingAgentBatch) return undefined;
+    return new Set([
+      ...pendingAgentBatch.addedElementIds,
+      ...pendingAgentBatch.updatedElementIds,
+    ]);
+  }, [pendingAgentBatch]);
+
   const activePageIndex = Math.max(
     0,
     pages.findIndex((p) => p.id === activePageId)
@@ -1239,6 +1313,127 @@ export function NotebookWorkspace({
     pages.findIndex((p) => p.id === templatePickerPageId)
   );
   const targetPage = pages[targetPageIndex] ?? pages[0];
+
+  const canvasViewport = (
+    <div className="relative flex h-full min-h-0 flex-1 overflow-hidden">
+      <WorkspaceCanvas
+        scrollContainerRef={scrollContainerRef}
+        pageRefs={pageRefs}
+        notebookTitle={title}
+        pages={pages}
+        activePageId={activePageId}
+        zoom={zoom}
+        paperFormat={paperFormat}
+        activeTool={activeTool}
+        activeDrawingTool={activeDrawingTool}
+        spacePanning={spacePanning}
+        toolSettings={toolSettings}
+        activeShapeKind={activeShapeKind}
+        shapeStrokeColor={shapeStrokeColor}
+        shapeFillColor={shapeFillColor}
+        shapeStrokeWidth={shapeStrokeWidth}
+        activeStickyColor={activeStickyColor}
+        selectedElementIds={selectedElementIds}
+        editingElementId={editingElementId}
+        agentPreviewElementIds={agentPreviewElementIds}
+        onSetEditingElementId={setEditingElementId}
+        onSelectPage={setActivePageId}
+        onSelectElements={(ids) => {
+          setSelectedElementIds(ids);
+          if (editingElementId && !ids.includes(editingElementId)) {
+            setEditingElementId(null);
+          }
+        }}
+        onAddElement={handleAddElement}
+        onUpdateElement={handleUpdateElement}
+        onUpdateElementsBatch={handleUpdateElementsBatch}
+        onReplacePageElements={handleReplacePageElements}
+        onBeginInteractionSnapshot={handleBeginInteractionSnapshot}
+        onCommitInteractionSnapshot={handleCommitInteractionSnapshot}
+        onDeleteElement={(id) => handleDeleteElements([id])}
+        onSwitchToSelectTool={() => {
+          setActiveTool("cursor");
+          setActiveDrawingTool(null);
+        }}
+      />
+
+      {/* Floating Keep / Discard Preview Pill on Canvas */}
+      {pendingAgentBatch && (
+        <div className="pointer-events-auto absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[#D98252]/40 bg-[#FFFEFA]/95 px-3.5 py-1.5 shadow-md backdrop-blur-sm dark:border-orange-700/60 dark:bg-zinc-900/95">
+          <HugeiconsIcon
+            icon={SparklesIcon}
+            size={14}
+            strokeWidth={2}
+            className="text-[#D98252]"
+          />
+          <span className="max-w-[180px] truncate text-xs font-medium text-[#111827] dark:text-zinc-100">
+            {pendingAgentBatch.label}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={discardAgentBatch}
+              className="rounded-full border border-[#E5E7EB] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#374151] transition-colors hover:bg-red-50 hover:text-red-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              onClick={keepAgentBatch}
+              className="inline-flex items-center gap-1 rounded-full bg-[#477A5C] px-2.5 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#3A664C]"
+            >
+              <HugeiconsIcon icon={Tick02Icon} size={11} strokeWidth={2.3} />
+              <span>Keep</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      <FloatingToolbar
+        activeDrawingTool={activeDrawingTool}
+        toolSettings={toolSettings}
+        dockPosition={dockPosition}
+        activeShapeKind={activeShapeKind}
+        shapeStrokeColor={shapeStrokeColor}
+        shapeFillColor={shapeFillColor}
+        shapeStrokeWidth={shapeStrokeWidth}
+        activeStickyColor={activeStickyColor}
+        canUndo={historyCounts.past > 0}
+        canRedo={historyCounts.future > 0}
+        uploadProgress={uploadProgress}
+        toastMessage={toastMessage}
+        onSelectDrawingTool={handleSelectDrawingTool}
+        onUpdateToolSettings={handleUpdateToolSettings}
+        onChangeDockPosition={handleChangeDockPosition}
+        onSelectShapeKind={setActiveShapeKind}
+        onChangeShapeStrokeColor={setShapeStrokeColor}
+        onChangeShapeFillColor={setShapeFillColor}
+        onChangeShapeStrokeWidth={setShapeStrokeWidth}
+        onSelectStickyColor={handleSelectStickyColor}
+        onUndo={performUndo}
+        onRedo={performRedo}
+      />
+    </div>
+  );
+
+  const agentPanelContent = (
+    <AgentSidebar
+      open={agentOpen}
+      notebookId={notebook.id}
+      notebookTitle={title}
+      isDemo={isDemo}
+      pages={pages}
+      activePageId={activePageId}
+      getPageSummary={getPageSummary}
+      pendingAgentBatch={pendingAgentBatch}
+      onKeepBatch={keepAgentBatch}
+      onDiscardBatch={discardAgentBatch}
+      onAddMarkdownToNotebook={handleAddMarkdownToNotebook}
+      onAddStickyNote={handleAddStickyNoteFromAgent}
+      onApplyWriteToolCalls={handleApplyWriteToolCalls}
+      onClose={() => setAgentOpen(false)}
+    />
+  );
 
   return (
     <TooltipProvider delay={150}>
@@ -1283,6 +1478,8 @@ export function NotebookWorkspace({
           onOpenExportPdf={() => setActiveModal("export-pdf")}
           onOpenPageSetup={() => setActiveModal("page-setup")}
           onOpenNotebookInfo={() => setActiveModal("notebook-info")}
+          agentOpen={agentOpen}
+          onToggleAgent={() => setAgentOpen((prev) => !prev)}
         />
 
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
@@ -1299,69 +1496,55 @@ export function NotebookWorkspace({
             onDeletePage={handleDeletePage}
           />
 
-          <WorkspaceCanvas
-            scrollContainerRef={scrollContainerRef}
-            pageRefs={pageRefs}
-            notebookTitle={title}
-            pages={pages}
-            activePageId={activePageId}
-            zoom={zoom}
-            paperFormat={paperFormat}
-            activeTool={activeTool}
-            activeDrawingTool={activeDrawingTool}
-            spacePanning={spacePanning}
-            toolSettings={toolSettings}
-            activeShapeKind={activeShapeKind}
-            shapeStrokeColor={shapeStrokeColor}
-            shapeFillColor={shapeFillColor}
-            shapeStrokeWidth={shapeStrokeWidth}
-            activeStickyColor={activeStickyColor}
-            selectedElementIds={selectedElementIds}
-            editingElementId={editingElementId}
-            onSetEditingElementId={setEditingElementId}
-            onSelectPage={setActivePageId}
-            onSelectElements={(ids) => {
-              setSelectedElementIds(ids);
-              if (editingElementId && !ids.includes(editingElementId)) {
-                setEditingElementId(null);
-              }
-            }}
-            onAddElement={handleAddElement}
-            onUpdateElement={handleUpdateElement}
-            onUpdateElementsBatch={handleUpdateElementsBatch}
-            onReplacePageElements={handleReplacePageElements}
-            onBeginInteractionSnapshot={handleBeginInteractionSnapshot}
-            onCommitInteractionSnapshot={handleCommitInteractionSnapshot}
-            onDeleteElement={(id) => handleDeleteElements([id])}
-            onSwitchToSelectTool={() => {
-              setActiveTool("cursor");
-              setActiveDrawingTool(null);
-            }}
-          />
-        </div>
+          {isMobile ? (
+            <>
+              {canvasViewport}
+              {agentOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 top-[56px] z-40 bg-black/25 backdrop-blur-[1px]"
+                    onClick={() => setAgentOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div className="fixed top-[56px] right-0 bottom-0 z-40 w-[min(92vw,380px)] shadow-2xl">
+                    {agentPanelContent}
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            <ResizablePanelGroup
+              orientation="horizontal"
+              className="min-h-0 min-w-0 flex-1"
+            >
+              <ResizablePanel
+                id="workspace-canvas-panel"
+                minSize="42%"
+                className="min-w-0"
+              >
+                {canvasViewport}
+              </ResizablePanel>
 
-        <FloatingToolbar
-          activeDrawingTool={activeDrawingTool}
-          toolSettings={toolSettings}
-          activeShapeKind={activeShapeKind}
-          shapeStrokeColor={shapeStrokeColor}
-          shapeFillColor={shapeFillColor}
-          shapeStrokeWidth={shapeStrokeWidth}
-          activeStickyColor={activeStickyColor}
-          canUndo={historyCounts.past > 0}
-          canRedo={historyCounts.future > 0}
-          uploadProgress={uploadProgress}
-          toastMessage={toastMessage}
-          onSelectDrawingTool={handleSelectDrawingTool}
-          onUpdateToolSettings={handleUpdateToolSettings}
-          onSelectShapeKind={setActiveShapeKind}
-          onChangeShapeStrokeColor={setShapeStrokeColor}
-          onChangeShapeFillColor={setShapeFillColor}
-          onChangeShapeStrokeWidth={setShapeStrokeWidth}
-          onSelectStickyColor={handleSelectStickyColor}
-          onUndo={performUndo}
-          onRedo={performRedo}
-        />
+              {agentOpen && (
+                <>
+                  <ResizableHandle
+                    withHandle
+                    className="bg-[#E5E7EB] hover:bg-[#D98252]/60 dark:bg-zinc-800"
+                  />
+                  <ResizablePanel
+                    id="workspace-agent-panel"
+                    defaultSize="32%"
+                    minSize="24%"
+                    maxSize="50%"
+                    className="min-w-[290px]"
+                  >
+                    {agentPanelContent}
+                  </ResizablePanel>
+                </>
+              )}
+            </ResizablePanelGroup>
+          )}
+        </div>
 
         <WorkspaceModals
           activeModal={activeModal}
